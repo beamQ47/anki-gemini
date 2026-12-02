@@ -215,6 +215,8 @@ for (const id of ['editorDeckPath', 'deckModal', 'deckModalTitle', 'deckModalDes
 // тож без цього перевірялося б те, чого на екрані спершу немає.
 seedInitialState('generationStyleList', { classes: ['hidden'] });
 seedInitialState('generationStyleButton', { attrs: { 'aria-expanded': 'false', 'aria-haspopup': 'listbox', 'aria-controls': 'generationStyleList' } });
+seedInitialState('saveDeckOptionsWrap', { classes: ['hidden'] });
+seedInitialState('clearSaveDeckSearchButton', { classes: ['hidden'] });
 
 // Розмічає один елемент index.html: класи й атрибути з рядка, де він оголошений.
 function seedInitialState(id, { classes = [], attrs = {} } = {}) {
@@ -935,8 +937,105 @@ function generationStyleDropdownScenarios() {
   check('Enter обрав варіант під фокусом', sandbox.appState.generationStyleId, focused);
 }
 
+// Просторе вікно збереження карток: без тісного max-h-52, з пошуком
+// та згортанням гілок.
+function saveModalSpaciousScenarios() {
+  console.log('\nМодалка збереження карток: розмір, пошук і згортання');
+  const css = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
+  ok('список колод у модалці більше не обмежено тісним max-h-52',
+    !html.includes('id="saveDeckOptions" class="grid max-h-52'));
+  ok('у CSS є розширений режим .is-save-mode та .is-spacious',
+    css.includes('#deckModalPanel.is-save-mode') && css.includes('#deckModalPanel.is-save-mode.is-spacious'));
+  ok('панель модалки використовує overflow: clip і не прокручує шапку',
+    css.includes('#deckModalPanel') && css.includes('overflow: clip'));
+  ok('прихований Lucide SVG лишається прихованим',
+    css.includes('svg[data-lucide].hidden'));
+  ok('openDeckModal не використовує scrollIntoView на вкладеному елементі',
+    !decksSource.slice(decksSource.indexOf('function openDeckModal'), decksSource.indexOf('// --- СТИЛЬ ДЛЯ ГЕНЕРАЦІЇ ---')).includes('scrollIntoView'));
+
+  sandbox.appState.decks = [
+    { id: U, title: 'університет', parentId: null, fieldNames: ['Питання'], cards: [] },
+    { id: MATH, title: 'математика', parentId: U, fieldNames: ['Питання'], cards: [] },
+    { id: L1, title: 'лекція 1', parentId: MATH, fieldNames: ['Питання'], cards: [] },
+    { id: L2, title: 'лекція 2', parentId: MATH, fieldNames: ['Питання'], cards: [] },
+    { id: PHYS, title: 'фізика', parentId: U, fieldNames: ['Питання'], cards: [] },
+    { id: LOOSE, title: 'Оране', parentId: null, fieldNames: ['Питання'], cards: [] }
+  ];
+  sandbox.appState.activeDeckId = L2;
+
+  sandbox.openDeckModal('save', [{ values: { Питання: 'q', Відповідь: 'a' } }], { fieldNames: ['Питання', 'Відповідь'] });
+  const panel = sandbox.elements.deckModalPanel;
+  const wrap = sandbox.elements.saveDeckOptionsWrap;
+  ok('у режимі save додано клас is-save-mode', panel.classList.contains('is-save-mode'));
+  ok('при >4 колодах додано клас is-spacious', panel.classList.contains('is-spacious'));
+  ok('обгортка списку відкрита через flex без hidden',
+    wrap.classList.contains('flex') && !wrap.classList.contains('hidden'));
+  check('лічильник показує всі 6 колод', sandbox.elements.saveDeckCount.textContent, '(6)');
+  check('обрано активну колоду', sandbox.appState.selectedModalDeckId, L2);
+  ok('рядки колод мають relative, щоб sr-only radio не розтягував панель',
+    sandbox.elements.saveDeckOptions.innerHTML.includes('class="deck-option relative '));
+
+  // Згортання однієї гілки ховає нащадків і не скидає вибір.
+  sandbox.toggleModalDeckNode(MATH);
+  ok('після згортання математики лекція 1 зникла зі списку',
+    !sandbox.elements.saveDeckOptions.innerHTML.includes(`value="${L1}"`));
+  check('вибір у стані збережено', sandbox.appState.selectedModalDeckId, L2);
+
+  // Пошук ігнорує згортання і знаходить за повним шляхом.
+  sandbox.appState.modalDeckSearch = 'математика::лекція 2';
+  sandbox.renderDeckOptions();
+  ok('пошук знайшов лекцію 2 навіть у згорнутій гілці',
+    sandbox.elements.saveDeckOptions.innerHTML.includes(`value="${L2}"`)
+    && !sandbox.elements.saveDeckOptions.innerHTML.includes(`value="${L1}"`));
+  check('лічильник показує відфільтровану кількість',
+    sandbox.elements.saveDeckCount.textContent, '(1 з 6)');
+  ok('кнопка очищення пошуку видима без hidden',
+    sandbox.elements.clearSaveDeckSearchButton.classList.contains('flex')
+    && !sandbox.elements.clearSaveDeckSearchButton.classList.contains('hidden'));
+
+  // Порожній результат пошуку показує кнопку скидання.
+  sandbox.appState.modalDeckSearch = 'неіснуюча-лекція-999';
+  sandbox.renderDeckOptions();
+  ok('порожній результат має дію скидання пошуку',
+    sandbox.elements.saveDeckOptions.innerHTML.includes('data-modal-action="clear-deck-search"'));
+
+  // Згорнути всі -> показує лише корені -> Розгорнути всі повертає.
+  sandbox.appState.modalDeckSearch = '';
+  sandbox.appState.modalCollapsedDeckIds = new Set();
+  sandbox.toggleAllModalDecks();
+  ok('згорнути всі ховає підколоди',
+    !sandbox.elements.saveDeckOptions.innerHTML.includes(`value="${MATH}"`)
+    && sandbox.elements.saveDeckOptions.innerHTML.includes(`value="${U}"`));
+  check('підпис кнопки змінився на Розгорнути всі',
+    sandbox.elements.toggleAllModalDecksButton.textContent, 'Розгорнути всі');
+  sandbox.toggleAllModalDecks();
+  ok('розгорнути всі повертає вкладені колоди',
+    sandbox.elements.saveDeckOptions.innerHTML.includes(`value="${L1}"`));
+  check('підпис кнопки повернувся до Згорнути всі',
+    sandbox.elements.toggleAllModalDecksButton.textContent, 'Згорнути всі');
+
+  // Коли користувач вводить нову назву, рендер не перехоплює вибір назад.
+  sandbox.appState.selectedModalDeckId = null;
+  sandbox.elements.newDeckName.value = 'Нова лекція';
+  sandbox.renderDeckOptions();
+  check('під час введення нової колоди існуюча не автовибирається',
+    sandbox.appState.selectedModalDeckId, null);
+  sandbox.elements.newDeckName.value = '';
+
+  // Мало колод (<=4) -> без is-spacious, режим create -> прибирає save-класи.
+  sandbox.appState.decks = sandbox.appState.decks.slice(0, 3);
+  sandbox.openDeckModal('save', [{ values: { Питання: 'q' } }], { fieldNames: ['Питання'] });
+  ok('при <=4 колодах is-spacious не вмикається', !panel.classList.contains('is-spacious'));
+
+  sandbox.openDeckModal('create', [], {}, null);
+  ok('режим create прибирає is-save-mode і ховає список',
+    !panel.classList.contains('is-save-mode')
+    && wrap.classList.contains('hidden')
+    && !wrap.classList.contains('flex'));
+}
+
 moveScenarios().then(styleScenarios).then(generationStyleScenarios)
-  .then(generationStyleDropdownScenarios).then(() => {
+  .then(generationStyleDropdownScenarios).then(saveModalSpaciousScenarios).then(() => {
     console.log(`\n${pass} passed, ${fail} failed`);
     process.exit(fail ? 1 : 0);
   });

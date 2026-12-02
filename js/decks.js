@@ -1975,6 +1975,11 @@ function openDeckModal(mode, cards = [], model = {}, parentId) {
   appState.pendingModelCss = typeof model.css === 'string' ? model.css : '';
   appState.pendingTemplates = Array.isArray(model.templates) ? model.templates : [];
   elements.newDeckName.value = '';
+  appState.selectedModalDeckId = null;
+  appState.modalDeckSearch = '';
+  if (elements.saveDeckSearch) elements.saveDeckSearch.value = '';
+  appState.modalCollapsedDeckIds = new Set();
+
   if (mode === 'create') {
     // За замовчуванням нова колода стає підколодою активної: у дереві
     // це те, що роблять найчастіше. Сам шлях у назві перевизначає
@@ -1990,6 +1995,10 @@ function openDeckModal(mode, cards = [], model = {}, parentId) {
       ? `Підколода «${parent.title}». Шлях через «::» дозволить створити й вищі рівні.`
       : 'Шлях через «::» створює вкладеність: університет::математика::лекція 1.';
     elements.saveDeckOptionsWrap.classList.add('hidden');
+    elements.saveDeckOptionsWrap.classList.remove('flex');
+    if (elements.deckModalPanel) {
+      elements.deckModalPanel.classList.remove('is-save-mode', 'is-spacious');
+    }
     elements.newDeckFieldWrap.classList.remove('hidden');
     elements.confirmDeckModalText.textContent = 'Створити';
   } else {
@@ -1997,13 +2006,33 @@ function openDeckModal(mode, cards = [], model = {}, parentId) {
     elements.deckModalTitle.textContent = 'Зберегти картки';
     elements.deckModalDescription.textContent = `Готово до збереження: ${appState.pendingCards.length} ${pluralizeCards(appState.pendingCards.length)}.`;
     elements.saveDeckOptionsWrap.classList.remove('hidden');
+    elements.saveDeckOptionsWrap.classList.add('flex');
+    if (elements.deckModalPanel) {
+      elements.deckModalPanel.classList.add('is-save-mode');
+      elements.deckModalPanel.classList.toggle('is-spacious', appState.decks.length > 4);
+    }
     elements.newDeckFieldWrap.classList.remove('hidden');
     elements.confirmDeckModalText.textContent = 'Збережити';
     renderDeckOptions();
   }
   elements.deckModal.classList.remove('hidden');
   elements.deckModal.classList.add('flex');
-  window.setTimeout(() => elements.newDeckName.focus(), 80);
+  if (mode === 'create') {
+    window.setTimeout(() => elements.newDeckName.focus(), 80);
+  } else {
+    // У режимі збереження не піднімаємо клавіатуру на мобільних автоматично,
+    // зате прокручуємо лише сам список до обраної колоди, не чіпаючи панель модалки.
+    window.setTimeout(() => {
+      const list = elements.saveDeckOptions;
+      const selectedEl = list.querySelector?.('.deck-option.is-selected');
+      if (selectedEl && typeof list.getBoundingClientRect === 'function' && typeof selectedEl.getBoundingClientRect === 'function') {
+        const listRect = list.getBoundingClientRect();
+        const itemRect = selectedEl.getBoundingClientRect();
+        const offsetInside = (itemRect.top - listRect.top) + (list.scrollTop || 0);
+        list.scrollTop = Math.max(0, offsetInside - Math.max(0, list.clientHeight - itemRect.height) / 2);
+      }
+    }, 40);
+  }
 }
 
 // --- СТИЛЬ ДЛЯ ГЕНЕРАЦІЇ ---
@@ -2244,47 +2273,147 @@ function handleGenerationStyleListKeydown(event) {
 function closeDeckModal() {
   elements.deckModal.classList.add('hidden');
   elements.deckModal.classList.remove('flex');
+  if (elements.deckModalPanel) {
+    elements.deckModalPanel.classList.remove('is-save-mode', 'is-spacious');
+  }
   appState.pendingCards = [];
   appState.selectedModalDeckId = null;
   appState.pendingParentId = null;
+  appState.modalDeckSearch = '';
+  if (elements.saveDeckSearch) elements.saveDeckSearch.value = '';
+  appState.modalCollapsedDeckIds = new Set();
+}
+
+function modalCollapsedSet() {
+  if (!(appState.modalCollapsedDeckIds instanceof Set)) {
+    appState.modalCollapsedDeckIds = new Set();
+  }
+  return appState.modalCollapsedDeckIds;
+}
+
+function modalDeckParentIds(decks) {
+  const parents = new Set();
+  for (const row of flattenDeckTree(decks, new Set())) {
+    if (row.hasChildren) parents.add(row.deck.id);
+  }
+  return parents;
+}
+
+function toggleModalDeckNode(deckId) {
+  const collapsed = modalCollapsedSet();
+  if (collapsed.has(deckId)) collapsed.delete(deckId);
+  else collapsed.add(deckId);
+  renderDeckOptions();
+}
+
+function toggleAllModalDecks() {
+  const parentIds = modalDeckParentIds(appState.decks);
+  if (!parentIds.size) return;
+  const collapsed = modalCollapsedSet();
+  const allCollapsed = [...parentIds].every(id => collapsed.has(id));
+  appState.modalCollapsedDeckIds = allCollapsed ? new Set() : parentIds;
+  renderDeckOptions();
 }
 
 /**
- * Список колод у модалці — з повним шляхом.
+ * Список колод у модалці — з повним шляхом, фільтром і згортанням гілок.
  *
  * Без шляху "Лекція 1" під maths і під фізикою виглядали б однаково, і
  * картки потрапили б не туди, куди користувач хотів.
  */
 function renderDeckOptions() {
+  const prevScroll = elements.saveDeckOptions.scrollTop || 0;
+  const query = String(appState.modalDeckSearch || '').trim().toLowerCase();
+  if (elements.saveDeckSearchWrap) {
+    elements.saveDeckSearchWrap.classList.toggle('hidden', !appState.decks.length);
+  }
+  if (elements.clearSaveDeckSearchButton) {
+    elements.clearSaveDeckSearchButton.classList.toggle('hidden', !query);
+    elements.clearSaveDeckSearchButton.classList.toggle('flex', Boolean(query));
+  }
+
   if (!appState.decks.length) {
     elements.saveDeckOptions.innerHTML = '<div class="rounded-xl border border-dashed border-app-hint/30 p-4 text-center text-xs text-app-hint">Наявних колод немає. Створіть нову нижче.</div>';
     appState.selectedModalDeckId = null;
+    if (elements.saveDeckCount) elements.saveDeckCount.textContent = '';
+    if (elements.toggleAllModalDecksButton) elements.toggleAllModalDecksButton.classList.add('hidden');
     return;
   }
-  if (!appState.decks.some(deck => deck.id === appState.selectedModalDeckId)) {
+
+  const typingNewDeck = Boolean(String(elements.newDeckName?.value || '').trim());
+  if (!typingNewDeck && !appState.decks.some(deck => deck.id === appState.selectedModalDeckId)) {
     appState.selectedModalDeckId = appState.activeDeckId && appState.decks.some(deck => deck.id === appState.activeDeckId)
       ? appState.activeDeckId
       : appState.decks[0].id;
   }
   const selected = appState.selectedModalDeckId;
-  elements.saveDeckOptions.innerHTML = flattenDeckTree(appState.decks, new Set()).map(row => {
+  const collapsed = modalCollapsedSet();
+  const allRows = flattenDeckTree(appState.decks, query ? new Set() : collapsed);
+  const parentIds = modalDeckParentIds(appState.decks);
+  const hasParents = parentIds.size > 0;
+  const rows = query
+    ? allRows.filter(row => {
+        const title = String(row.deck.title || '').toLowerCase();
+        const path = deckPathString(row.deck, appState.decks).toLowerCase();
+        return title.includes(query) || path.includes(query);
+      })
+    : allRows;
+
+  if (elements.saveDeckCount) {
+    elements.saveDeckCount.textContent = query
+      ? `(${rows.length} з ${appState.decks.length})`
+      : `(${appState.decks.length})`;
+  }
+  if (elements.toggleAllModalDecksButton) {
+    const showToggleAll = !query && hasParents;
+    elements.toggleAllModalDecksButton.classList.toggle('hidden', !showToggleAll);
+    if (showToggleAll) {
+      const allCollapsed = [...parentIds].every(id => collapsed.has(id));
+      elements.toggleAllModalDecksButton.textContent = allCollapsed ? 'Розгорнути всі' : 'Згорнути всі';
+    }
+  }
+
+  if (!rows.length) {
+    elements.saveDeckOptions.innerHTML = `
+      <div class="rounded-xl border border-dashed border-app-hint/30 p-5 text-center text-xs text-app-hint">
+        <p>Нічого не знайдено за запитом «${escapeHtml(String(appState.modalDeckSearch || '').trim())}».</p>
+        <button class="mt-2 font-bold text-app-link hover:underline" type="button" data-modal-action="clear-deck-search">Показати всі колоди</button>
+      </div>`;
+    refreshIcons(elements.saveDeckOptions);
+    return;
+  }
+
+  elements.saveDeckOptions.innerHTML = rows.map(row => {
     const deck = row.deck;
     const path = deckAncestors(deck, appState.decks).map(item => item.title).join(' / ');
+    const indent = query ? 0 : row.depth * 14;
+    const toggle = !query && hasParents
+      ? (row.hasChildren
+          ? `<button class="deck-toggle flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-app-hint transition hover:bg-app-link/10 hover:text-app-text" type="button" data-modal-action="toggle-modal-deck-node" data-deck-id="${escapeHtml(deck.id)}" aria-expanded="${row.expanded}" aria-label="${row.expanded ? 'Згорнути' : 'Розгорнути'} ${escapeHtml(deck.title)}">
+               <i data-lucide="${row.expanded ? 'chevron-down' : 'chevron-right'}" class="h-4 w-4" aria-hidden="true"></i>
+             </button>`
+          : '<span class="deck-toggle h-7 w-7 shrink-0" aria-hidden="true"></span>')
+      : '';
+
     return `
-    <label class="deck-option flex cursor-pointer items-center gap-3 rounded-xl border border-app-hint/10 p-3 ${deck.id === selected ? 'is-selected' : ''}" style="margin-left:${row.depth * 12}px">
-      <input class="sr-only" type="radio" name="targetDeck" value="${escapeHtml(deck.id)}" ${deck.id === selected ? 'checked' : ''}>
-      <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-app-link/10 text-app-button">
-        <i data-lucide="layers-3" class="h-4 w-4" aria-hidden="true"></i>
-      </span>
-      <span class="min-w-0 flex-1">
-        <span class="block truncate text-sm font-bold">${escapeHtml(deck.title)}</span>
-        <span class="block truncate text-[11px] text-app-hint">${path ? escapeHtml(path) + ' / ' : ''}${deck.cards.length} ${pluralizeCards(deck.cards.length)}</span>
-      </span>
-      <i data-lucide="check-circle-2" class="h-4 w-4 text-app-button ${deck.id === selected ? '' : 'hidden'}" aria-hidden="true"></i>
-    </label>
+    <div class="flex min-w-0 items-center gap-1.5" style="margin-left:${indent}px">
+      ${toggle}
+      <label class="deck-option relative flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl border border-app-hint/10 px-3 py-2 ${deck.id === selected ? 'is-selected' : ''}">
+        <input class="sr-only" type="radio" name="targetDeck" value="${escapeHtml(deck.id)}" ${deck.id === selected ? 'checked' : ''}>
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-app-link/10 text-app-button">
+          <i data-lucide="layers-3" class="h-4 w-4" aria-hidden="true"></i>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-sm font-bold leading-5">${escapeHtml(deck.title)}</span>
+          <span class="block truncate text-[11px] leading-4 text-app-hint">${path ? escapeHtml(path) + ' / ' : ''}${deck.cards.length} ${pluralizeCards(deck.cards.length)}</span>
+        </span>
+        <i data-lucide="check-circle-2" class="h-4 w-4 shrink-0 text-app-button ${deck.id === selected ? '' : 'hidden'}" aria-hidden="true"></i>
+      </label>
+    </div>
   `;
   }).join('');
   refreshIcons(elements.saveDeckOptions);
+  elements.saveDeckOptions.scrollTop = prevScroll;
 }
 
 async function confirmDeckModal() {

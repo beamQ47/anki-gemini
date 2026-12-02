@@ -507,7 +507,7 @@ function buildDeckTree(decks) {
   }
 
   const sortNodes = (items) => {
-    items.sort((a, b) => String(a.deck.title || '').localeCompare(String(b.deck.title || ''), 'uk'));
+    items.sort((a, b) => String(a.deck.title || '').localeCompare(String(b.deck.title || ''), 'uk', { numeric: true }));
     items.forEach((item) => sortNodes(item.children));
   };
   sortNodes(roots);

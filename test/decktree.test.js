@@ -248,5 +248,15 @@ const after = M.buildExportPayload(renamed[2], renamed);
 check('deck_id не залежить від назви батька', after.deck_id, before.deck_id);
 check('id батька у шляху той самий', after.ancestors[1].id, before.ancestors[1].id);
 
+console.log('\nПриродне сортування номерів лекцій');
+const L10 = '88888888-8888-4888-8888-888888888888';
+const numbered = M.buildDeckTree([
+  ...tree,
+  { id: L10, title: 'лекція 10', parentId: M1, cards: [] }
+]);
+check('лекція 10 іде після лекція 2, а не після лекція 1',
+  numbered[1].children[0].children.map(n => n.deck.title),
+  ['лекція 1', 'лекція 2', 'лекція 10']);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

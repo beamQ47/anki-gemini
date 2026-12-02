@@ -55,7 +55,7 @@
     };
   </script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261104d">
+  <link rel="stylesheet" href="css/style.css?v=20261127b">
   <script>
     (function () {
       try {
@@ -541,32 +541,42 @@
     </div>
   </div>
 
-  <div id="deckModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="deckModalTitle">
-    <div class="modal-enter safe-top safe-bottom max-h-full w-full max-w-lg overflow-y-auto rounded-3xl border surface bg-app-surface p-5 shadow-soft scroll-area sm:p-6">
-      <div class="flex items-start gap-3">
-        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-app-link/10 text-app-button">
+  <div id="deckModal" class="safe-top safe-bottom fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/50 p-2.5 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="deckModalTitle">
+    <div id="deckModalPanel" class="modal-enter flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl border surface bg-app-surface p-4 shadow-soft sm:p-6">
+      <div class="flex shrink-0 items-start gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-app-link/10 text-app-button sm:h-11 sm:w-11">
           <i data-lucide="library-big" class="h-5 w-5" aria-hidden="true"></i>
         </div>
         <div class="min-w-0 flex-1">
           <h2 id="deckModalTitle" class="text-lg font-extrabold">Створити нову колоду</h2>
-          <p id="deckModalDescription" class="mt-1 text-sm leading-5 text-app-hint">Додайте назву для нової колоди.</p>
+          <p id="deckModalDescription" class="mt-0.5 text-sm leading-5 text-app-hint">Додайте назву для нової колоди.</p>
         </div>
         <button id="closeDeckModalButton" class="icon-button -mr-2 -mt-2" type="button" aria-label="Закрити">
           <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
         </button>
       </div>
 
-      <div id="saveDeckOptionsWrap" class="mt-5 hidden">
-        <p class="mb-2 text-xs font-bold text-app-hint">Оберіть наявну колоду</p>
-        <div id="saveDeckOptions" class="grid max-h-52 gap-2 overflow-y-auto scroll-area pr-1"></div>
+      <div id="saveDeckOptionsWrap" class="mt-4 hidden min-h-0 flex-1 flex-col">
+        <div class="mb-2 flex shrink-0 items-center justify-between gap-2">
+          <p class="text-xs font-bold text-app-hint">Оберіть наявну колоду <span id="saveDeckCount" class="font-semibold opacity-75"></span></p>
+          <button id="toggleAllModalDecksButton" class="hidden shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-app-link transition hover:bg-app-link/10" type="button">Згорнути всі</button>
+        </div>
+        <div id="saveDeckSearchWrap" class="relative mb-2.5 shrink-0">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-app-hint" aria-hidden="true"></i>
+          <input id="saveDeckSearch" class="field-control deck-modal-search" type="search" maxlength="120" placeholder="Пошук колоди або лекції…" autocomplete="off">
+          <button id="clearSaveDeckSearchButton" class="hidden absolute right-2 top-1/2 h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-app-hint transition hover:bg-app-hint/10 hover:text-app-text" type="button" aria-label="Очистити пошук">
+            <i data-lucide="x" class="h-3.5 w-3.5" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div id="saveDeckOptions" class="grid min-h-0 flex-1 content-start gap-1.5 overflow-y-auto scroll-area pr-2"></div>
       </div>
 
-      <label id="newDeckFieldWrap" class="mt-5 block">
+      <label id="newDeckFieldWrap" class="mt-3.5 block shrink-0 sm:mt-4">
         <span class="mb-1.5 block text-xs font-bold text-app-hint">Назва нової колоди</span>
         <input id="newDeckName" class="field-control" type="text" maxlength="240" placeholder="Наприклад, університет::математика::лекція 1" autocomplete="off">
       </label>
 
-      <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div class="mt-4 grid shrink-0 grid-cols-2 gap-2 sm:mt-5 sm:flex sm:justify-end">
         <button id="cancelDeckModalButton" class="ghost-button rounded-xl border muted-surface border-app-hint/10 px-4 py-3 text-sm font-bold" type="button">Скасувати</button>
         <button id="confirmDeckModalButton" class="primary-button flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold disabled:opacity-50" type="button">
           <i data-lucide="check" class="h-4 w-4" aria-hidden="true"></i>
@@ -692,12 +702,12 @@
     <span id="toastText"></span>
   </div>
 
-<script src="js/runtime.js?v=20261104d"></script>
-<script src="js/auth.js?v=20261104d"></script>
-<script src="js/model.js?v=20261104d"></script>
-<script src="js/decks.js?v=20261104d"></script>
-  <script src="js/chat.js?v=20261104d"></script>
-  <script src="js/app.js?v=20261104d"></script>
+<script src="js/runtime.js?v=20261127b"></script>
+<script src="js/auth.js?v=20261127b"></script>
+<script src="js/model.js?v=20261127b"></script>
+<script src="js/decks.js?v=20261127b"></script>
+  <script src="js/chat.js?v=20261127b"></script>
+  <script src="js/app.js?v=20261127b"></script>
 </body>
 </html>
 

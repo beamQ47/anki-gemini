@@ -97,6 +97,7 @@ const elements = {
   attachmentSize: document.getElementById('attachmentSize'),
   removeAttachmentButton: document.getElementById('removeAttachmentButton'),
   deckModal: document.getElementById('deckModal'),
+  deckModalPanel: document.getElementById('deckModalPanel'),
   closeDeckModalButton: document.getElementById('closeDeckModalButton'),
   cancelDeckModalButton: document.getElementById('cancelDeckModalButton'),
   confirmDeckModalButton: document.getElementById('confirmDeckModalButton'),
@@ -104,6 +105,11 @@ const elements = {
   deckModalTitle: document.getElementById('deckModalTitle'),
   deckModalDescription: document.getElementById('deckModalDescription'),
   saveDeckOptionsWrap: document.getElementById('saveDeckOptionsWrap'),
+  saveDeckCount: document.getElementById('saveDeckCount'),
+  toggleAllModalDecksButton: document.getElementById('toggleAllModalDecksButton'),
+  saveDeckSearchWrap: document.getElementById('saveDeckSearchWrap'),
+  saveDeckSearch: document.getElementById('saveDeckSearch'),
+  clearSaveDeckSearchButton: document.getElementById('clearSaveDeckSearchButton'),
   saveDeckOptions: document.getElementById('saveDeckOptions'),
   newDeckFieldWrap: document.getElementById('newDeckFieldWrap'),
   newDeckName: document.getElementById('newDeckName'),
@@ -181,6 +187,8 @@ const appState = {
   generationStyleId: loadGenerationStyleId(),
   selectedModalDeckId: null,
   pendingParentId: null,
+  modalDeckSearch: '',
+  modalCollapsedDeckIds: new Set(),
   // Згорнуті гілки. Set, а не масив: пошук у ньому відбувається на кожен
   // клік під час рендеру, а не один раз.
   collapsedDeckIds: new Set(),
@@ -1077,7 +1085,58 @@ elements.newDeckName.addEventListener('input', () => {
     });
   }
 });
+elements.newDeckName.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing) {
+    event.preventDefault();
+    confirmDeckModal();
+  }
+});
+elements.saveDeckSearch.addEventListener('input', () => {
+  appState.modalDeckSearch = elements.saveDeckSearch.value;
+  elements.saveDeckOptions.scrollTop = 0;
+  renderDeckOptions();
+});
+elements.saveDeckSearch.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && elements.saveDeckSearch.value) {
+    event.stopPropagation();
+    appState.modalDeckSearch = '';
+    elements.saveDeckSearch.value = '';
+    elements.saveDeckOptions.scrollTop = 0;
+    renderDeckOptions();
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    const firstOption = elements.saveDeckOptions.querySelector('.deck-option input[type="radio"]');
+    if (firstOption) {
+      appState.selectedModalDeckId = firstOption.value;
+      elements.newDeckName.value = '';
+      renderDeckOptions();
+    }
+  }
+});
+elements.clearSaveDeckSearchButton.addEventListener('click', () => {
+  appState.modalDeckSearch = '';
+  elements.saveDeckSearch.value = '';
+  elements.saveDeckOptions.scrollTop = 0;
+  renderDeckOptions();
+  elements.saveDeckSearch.focus();
+});
+elements.toggleAllModalDecksButton.addEventListener('click', toggleAllModalDecks);
 elements.saveDeckOptions.addEventListener('click', event => {
+  const actionBtn = event.target.closest('[data-modal-action]');
+  if (actionBtn) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (actionBtn.dataset.modalAction === 'toggle-modal-deck-node') {
+      toggleModalDeckNode(actionBtn.dataset.deckId);
+    } else if (actionBtn.dataset.modalAction === 'clear-deck-search') {
+      appState.modalDeckSearch = '';
+      elements.saveDeckSearch.value = '';
+      elements.saveDeckOptions.scrollTop = 0;
+      renderDeckOptions();
+      elements.saveDeckSearch.focus();
+    }
+    return;
+  }
   const option = event.target.closest('.deck-option');
   if (!option) return;
   const radio = option.querySelector('input[type="radio"]');

@@ -362,6 +362,10 @@ svg[data-lucide] {
   flex-shrink: 0;
 }
 
+svg[data-lucide].hidden {
+  display: none;
+}
+
 button > svg[data-lucide] {
   pointer-events: none;
 }
@@ -864,6 +868,35 @@ button > svg[data-lucide] {
   border-color: var(--app-link);
   background: color-mix(in srgb, var(--app-link) 9%, var(--app-secondary-bg));
   box-shadow: inset 0 0 0 1px var(--app-link);
+}
+
+/* Просторе вікно збереження карток: розгортається на доступну висоту,
+   щоб не крутити довгий список лекцій у тісній 208px рамці. overflow: clip
+   гарантує, що сам контейнер панелі не стане прокручуваним і не зсуне шапку. */
+#deckModalPanel {
+  overflow: hidden;
+  overflow: clip;
+}
+
+#deckModalPanel.is-save-mode {
+  max-width: 42rem;
+  max-height: min(92vh, 840px);
+  max-height: min(92dvh, 840px);
+}
+
+#deckModalPanel.is-save-mode.is-spacious {
+  height: min(88vh, 800px);
+  height: min(88dvh, 800px);
+}
+
+.deck-modal-search {
+  padding: 0.55rem 2.5rem 0.55rem 2.25rem;
+  font-size: 0.875rem;
+}
+
+.deck-modal-search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .toast {
