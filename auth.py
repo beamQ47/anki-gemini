@@ -28,6 +28,7 @@ import hashlib
 import os
 import time
 import uuid
+from typing import Any
 
 import httpx
 from fastapi import Header, HTTPException
@@ -89,7 +90,7 @@ def _get_http_client() -> httpx.AsyncClient:
     return _http_client
 
 
-async def close_http_client():
+async def close_http_client() -> None:
     global _http_client, _client_loop
     if _http_client is not None and not _http_client.is_closed:
         await _http_client.aclose()
@@ -111,7 +112,7 @@ def _cache_key(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-async def fetch_user(token: str) -> dict | None:
+async def fetch_user(token: str) -> dict[str, Any] | None:
     """Питає Supabase, хто стоїть за токеном. None — токен не прийнятий."""
     url, key = supabase_url(), _anon_key()
     if not url or not key:
@@ -133,33 +134,42 @@ async def fetch_user(token: str) -> dict | None:
     if response.status_code >= 400:
         raise HTTPException(status_code=response.status_code, detail="Помилка перевірки токена")
 
-    return response.json()
+    return response.json()  # type: ignore[no-any-return]
 
 
 async def current_user_id(authorization: str | None = Header(default=None)) -> str:
     """FastAPI-залежність: повертає UUID автора запиту."""
+    from observability import record_auth_operation, user_id_var
     token = _extract_bearer(authorization)
     key = _cache_key(token)
 
     cached = _cache.get(key)
     if cached and cached[1] > time.time():
+        record_auth_operation("verify", "cache_hit")
+        user_id_var.set(cached[0])
         return cached[0]
 
+    record_auth_operation("verify", "cache_miss")
     user = await fetch_user(token)
     if not user:
+        record_auth_operation("verify", "invalid_token")
         raise AuthError("Токен недійсний або прострочений — увійди знову")
 
     raw_id = user.get("id")
     try:
         user_id = str(uuid.UUID(str(raw_id)))
     except (TypeError, ValueError):
+        record_auth_operation("verify", "invalid_user_id")
         raise AuthError("Supabase повернув некоректний id користувача")
 
     if user.get("role") and user.get("role") not in ALLOWED_ROLES:
+        record_auth_operation("verify", "invalid_role")
         raise AuthError("Токен не має ролі користувача")
 
     _prune_cache_if_needed()
     _cache[key] = (user_id, time.time() + CACHE_TTL)
+    record_auth_operation("verify", "success")
+    user_id_var.set(user_id)
     return user_id
 
 

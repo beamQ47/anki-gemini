@@ -29,7 +29,8 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
 
 import genanki
-from main import build_anki_deck
+
+from services.anki_export import build_anki_deck
 
 ok = fail = skipped = 0
 
@@ -159,7 +160,7 @@ deck_uuid = str(uuid.uuid4())
 cards = []
 for n in notes:
     card_uuid = str(uuid.uuid4())
-    cards.append({"id": card_uuid, "values": dict(zip(fields, n["values"]))})
+    cards.append({"id": card_uuid, "values": dict(zip(fields, n["values"], strict=False))})
 
 card_ids = [c["id"] for c in cards]
 check("кожній картці видано UUID", all(len(i) == 36 for i in card_ids), True)
@@ -206,7 +207,7 @@ print()
 print("Додавання нової картки")
 added = [dict(c) for c in cards]
 new_id = str(uuid.uuid4())
-added.append({"id": new_id, "values": dict(zip(fields, ["418", "I'm a teapot", "HTTP/1.1 418", "RFC 9110", "Жарт."]))})
+added.append({"id": new_id, "values": dict(zip(fields, ["418", "I'm a teapot", "HTTP/1.1 418", "RFC 9110", "Жарт."], strict=False))})
 _, guids5, _ = export("Коди HTTP", fields, added, deck_uuid)
 check("нова картка додана", len(guids5), len(added))
 check("старі guid не змінились", sorted(set(guids5) - {new_id}), sorted(set(card_ids)))

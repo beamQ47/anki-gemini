@@ -11,7 +11,6 @@
 """
 import asyncio
 import io
-import os
 import sys
 import uuid as uuid_mod
 
@@ -19,6 +18,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
 
 from dotenv import load_dotenv
+
 load_dotenv(r"E:\learning\projects\anki-telegram-bot\.env")
 
 import db
@@ -91,7 +91,7 @@ async def main():
     ALICE = await make_user(pool, f"dbtest-alice-{uuid_mod.uuid4().hex[:8]}@example.invalid")
     BOB = await make_user(pool, f"dbtest-bob-{uuid_mod.uuid4().hex[:8]}@example.invalid")
     DECK = str(uuid_mod.uuid4())
-    print(f"\nТестові користувачі створено (видаляться у finally)")
+    print("\nТестові користувачі створено (видаляться у finally)")
 
     try:
         print("\nСтворення колоди")

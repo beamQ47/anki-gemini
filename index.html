@@ -2,16 +2,24 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#0f172a">
-  <title>Anki Gemini Workspace</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a855f7'/%3E%3Cstop offset='1' stop-color='%23d946ef'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M9 12h14M9 17h10M9 22h6' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#131314">
+  <title>Anki AI Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Lora:wght@500;600&family=Manrope:wght@400;500;600;700&display=swap">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238ab4f8'/%3E%3Cstop offset='1' stop-color='%2360a5fa'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M9 12h14M9 17h10M9 22h6' stroke='%23131314' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
+          fontFamily: {
+            sans: ['Manrope', 'system-ui', 'sans-serif'],
+            serif: ['Lora', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
           colors: {
             app: {
               bg: 'var(--app-bg)',
@@ -24,13 +32,14 @@
             }
           },
           boxShadow: {
-            soft: '0 18px 50px rgba(15, 23, 42, 0.10)',
-            card: '0 14px 36px rgba(15, 23, 42, 0.12)'
+            soft: '0 18px 50px rgba(0, 0, 0, 0.14)',
+            card: '0 14px 36px rgba(0, 0, 0, 0.16)'
           }
         }
       }
     };
   </script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
   <script>
@@ -55,11 +64,11 @@
     };
   </script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261127b">
+  <link rel="stylesheet" href="css/style.css?v=20261202d">
   <script>
     (function () {
       try {
-        var stored = localStorage.getItem('anki-gemini-theme-v1');
+        var stored = localStorage.getItem('anki-ai-workspace-theme-v1');
         if (stored === 'light' || stored === 'dark') {
           document.documentElement.setAttribute('data-theme', stored);
         }
@@ -69,59 +78,68 @@
   </script>
 </head>
 <body>
-  <div id="loginScreen" class="flex h-full w-full items-center justify-center bg-app-bg px-4 py-10 text-app-text" hidden>
-    <div class="w-full max-w-sm rounded-3xl border surface bg-app-surface p-7 shadow-soft">
-      <h1 class="text-xl font-extrabold">Вхід</h1>
-      <p class="mt-1.5 text-sm leading-6 text-app-hint">Колоди зберігаються у вашому акаунті, тому вхід потрібен, щоб працювати з ними з різних пристроїв.</p>
+  <div id="loginScreen" class="flex h-full w-full flex-col bg-app-bg text-app-text" hidden>
+    <div class="safe-top safe-left safe-right flex h-14 shrink-0 items-center justify-between px-4 sm:px-6">
+      <span class="text-sm font-bold tracking-tight text-app-text">Anki AI Workspace</span>
+      <button id="themeToggleButton" class="icon-button shrink-0" type="button" aria-label="Перемкнути тему" aria-pressed="false" title="Світла або темна тема">
+        <i data-lucide="moon" class="h-4 w-4" aria-hidden="true"></i>
+      </button>
+    </div>
 
-      <form id="loginForm" class="mt-6 grid gap-3">
-        <input id="loginEmail" class="field-control" type="email" autocomplete="username" placeholder="Електронна пошта" required>
-        <input id="loginPassword" class="field-control" type="password" autocomplete="current-password" placeholder="Пароль" required>
-        <button id="loginButton" class="primary-button mt-1 flex items-center justify-center rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-60" type="submit">
-          Увійти
-        </button>
-      </form>
+    <div class="flex flex-1 items-center justify-center px-4 py-8">
+      <div class="mx-auto w-full max-w-[380px]">
+        <h1 class="font-serif text-2xl font-semibold tracking-tight text-app-text">З поверненням</h1>
+        <p class="mt-2 text-sm leading-6 text-app-hint">Увійдіть, щоб працювати з колодами та картками з будь-якого пристрою.</p>
 
-      <p id="loginError" class="mt-3 hidden text-sm font-semibold text-red-500"></p>
-      <p class="mt-5 text-xs leading-5 text-app-hint">Акаунт створює адміністратор. Якщо його ще немає — напишіть йому.</p>
+        <form id="loginForm" class="mt-6 grid gap-3">
+          <input id="loginEmail" name="email" class="field-control rounded-xl" type="email" autocomplete="username" placeholder="Електронна пошта" required>
+          <input id="loginPassword" name="password" class="field-control rounded-xl" type="password" autocomplete="current-password" placeholder="Пароль" required>
+          <p id="loginError" class="hidden rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400"></p>
+          <button id="loginButton" class="primary-button mt-1 flex items-center justify-center rounded-xl bg-app-button px-4 py-3 text-sm font-semibold text-app-button-text disabled:opacity-60" type="submit">
+            Увійти
+          </button>
+        </form>
+
+        <p class="mt-6 text-center text-xs leading-5 text-app-hint">Авторизація та синхронізація колод через Supabase Auth</p>
+      </div>
     </div>
   </div>
 
   <div id="app" class="flex h-full w-full overflow-hidden bg-app-bg text-app-text" hidden>
     <div id="drawerBackdrop" class="fixed inset-0 z-40 hidden bg-slate-950/45 backdrop-blur-[2px] md:hidden" aria-hidden="true"></div>
-    <div id="processDrawerBackdrop" class="fixed inset-0 z-50 hidden bg-slate-950/50 backdrop-blur-[2px]" aria-hidden="true"></div>
+    <div id="processDrawerBackdrop" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px]" aria-hidden="true"></div>
 
-    <aside id="processDrawer" class="fixed inset-y-0 left-0 z-50 flex w-[min(92vw,380px)] -translate-x-full flex-col border-r surface bg-app-surface shadow-2xl transition-transform duration-300 ease-out" aria-label="Монітор процесів">
-      <div class="safe-top safe-left safe-right flex items-center justify-between border-b border-app-hint/10 p-3.5 sm:px-4">
+    <aside id="processDrawer" class="fixed inset-y-0 left-0 z-50 flex w-[min(92vw,380px)] -translate-x-full flex-col border-r border-[var(--app-border)] bg-app-bg shadow-2xl transition-transform duration-300 ease-out" aria-label="Монітор процесів">
+      <div class="safe-top safe-left safe-right flex items-center justify-between border-b border-[var(--app-border)] px-4 py-3">
         <div class="flex items-center gap-2.5">
-          <div class="ai-gradient flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm">
+          <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-section-bg)] text-app-link">
             <i data-lucide="cpu" class="h-4 w-4" aria-hidden="true"></i>
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h2 class="text-xs font-extrabold uppercase tracking-wider text-app-text">Монітор процесів</h2>
-              <span id="processDrawerStateBadge" class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-500">Вільний</span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-app-text">Монітор процесів</h2>
+              <span id="processDrawerStateBadge" class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">Вільний</span>
             </div>
-            <p id="processDrawerSubtitle" class="text-[10px] text-app-hint">Пошук та статус моделей ШІ</p>
+            <p id="processDrawerSubtitle" class="text-[11px] text-app-hint">Пошук та статус моделей ШІ</p>
           </div>
         </div>
-        <button id="closeProcessDrawerButton" class="icon-button" type="button" aria-label="Закрити монітор процесів">
-          <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+        <button id="closeProcessDrawerButton" class="icon-button h-8 w-8" type="button" aria-label="Закрити монітор процесів">
+          <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
         </button>
       </div>
 
-      <div class="safe-left safe-right min-h-0 flex-1 space-y-3.5 overflow-y-auto p-3.5 scroll-area sm:p-4">
+      <div class="safe-left safe-right min-h-0 flex-1 space-y-3 overflow-y-auto p-4 scroll-area">
         <!-- Поточний стан -->
-        <div class="rounded-2xl border muted-surface border-app-hint/15 p-3.5">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-[11px] font-extrabold uppercase tracking-wide text-app-hint">Поточний стан</span>
-            <span id="processActiveModelBadge" class="rounded-lg bg-violet-500/15 px-2 py-0.5 text-[10px] font-bold text-violet-400">gemini-flash-lite-latest</span>
+        <div class="rounded-2xl border border-[var(--app-border)] bg-[var(--app-section-bg)] p-3.5">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-app-hint">Поточний стан</span>
+            <span id="processActiveModelBadge" class="rounded-lg bg-app-link/10 px-2 py-0.5 font-mono text-[10px] font-medium text-app-link">gemini-flash-lite-latest</span>
           </div>
           <p id="processCurrentStatusText" class="text-xs font-semibold text-app-text">Очікування запиту</p>
-          <p id="processCurrentDetailsText" class="mt-1 text-[11px] text-app-hint">Система готова. При відправці запиту тут відобразиться пошук доступної моделі в реальному часі.</p>
+          <p id="processCurrentDetailsText" class="mt-1 text-[11px] leading-relaxed text-app-hint">Система готова. При відправці запиту тут відобразиться пошук доступної моделі в реальному часі.</p>
           
           <!-- Етапи обробки -->
-          <div class="mt-3.5 space-y-2 border-t border-app-hint/10 pt-3">
+          <div class="mt-3.5 space-y-2 border-t border-[var(--app-border)] pt-3">
             <div id="stepRequest" class="flex items-center gap-2.5 text-xs text-app-hint">
               <span class="step-dot flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-app-hint/15 text-[10px] font-bold">1</span>
               <span class="step-label">Підготовка запиту та контексту</span>
@@ -142,24 +160,24 @@
         </div>
 
         <!-- Керування активною генерацією (Переривання) -->
-        <div id="processControlCard" class="rounded-2xl border muted-surface border-app-hint/15 p-3.5 transition">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-[11px] font-extrabold uppercase tracking-wide text-app-hint">Керування генерацією</span>
-            <span id="processRunningBadge" class="hidden rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold text-amber-400">В процесі</span>
+        <div id="processControlCard" class="rounded-2xl border border-[var(--app-border)] bg-[var(--app-section-bg)] p-3.5 transition">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-app-hint">Керування генерацією</span>
+            <span id="processRunningBadge" class="hidden rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-400">В процесі</span>
           </div>
-          <div id="processControlIdleState" class="text-xs text-app-hint flex items-center gap-2 py-1">
-            <i data-lucide="check-circle" class="h-4 w-4 text-emerald-500 shrink-0"></i>
+          <div id="processControlIdleState" class="flex items-center gap-2 py-1 text-xs text-app-hint">
+            <i data-lucide="check-circle" class="h-4 w-4 shrink-0 text-emerald-400"></i>
             <span>Немає активних генерацій</span>
           </div>
           <div id="processControlActiveState" class="hidden space-y-2.5">
-            <div class="rounded-xl border border-violet-500/30 bg-violet-500/10 p-2.5">
-              <div class="flex items-center justify-between text-[11px] text-violet-300 mb-1">
-                <span class="font-bold">Активний запит:</span>
-                <span id="processActiveElapsed" class="font-mono text-[10px]">0 с</span>
+            <div class="rounded-xl border border-app-link/25 bg-app-link/10 p-2.5">
+              <div class="mb-1 flex items-center justify-between text-[11px] text-app-link">
+                <span class="font-semibold">Активний запит:</span>
+                <span id="processActiveElapsed" class="font-mono text-[10px] tabular-nums">0 с</span>
               </div>
               <p id="processActivePromptSnippet" class="truncate text-xs font-medium text-app-text">—</p>
             </div>
-            <button id="abortGenerationButton" class="w-full flex items-center justify-center gap-2 rounded-xl bg-red-500/15 border border-red-500/30 px-3 py-2 text-xs font-bold text-red-400 hover:bg-red-500/25 transition active:scale-[0.98]" type="button">
+            <button id="abortGenerationButton" class="flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/15 px-3 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-500/25 active:scale-[0.98]" type="button">
               <i data-lucide="square" class="h-4 w-4 fill-current"></i>
               <span>Перервати генерацію</span>
             </button>
@@ -167,140 +185,123 @@
         </div>
 
         <!-- Ланцюжок моделей -->
-        <div class="rounded-2xl border muted-surface border-app-hint/15 p-3.5">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-[11px] font-extrabold uppercase tracking-wide text-app-hint">Ланцюжок fallback-моделей</span>
-            <span id="processModelChainCount" class="text-[10px] text-app-hint">черга 1 → 6</span>
+        <div class="rounded-2xl border border-[var(--app-border)] bg-[var(--app-section-bg)] p-3.5">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-app-hint">Ланцюжок fallback-моделей</span>
+            <span id="processModelChainCount" class="font-mono text-[10px] tabular-nums text-app-hint">черга 1 → 6</span>
           </div>
           <div id="processModelChainList" class="space-y-1.5 text-xs"></div>
         </div>
 
         <!-- Журнал подій -->
-        <div class="rounded-2xl border muted-surface border-app-hint/15 p-3.5">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-[11px] font-extrabold uppercase tracking-wide text-app-hint">Журнал подій процесу</span>
-            <button id="clearProcessLogButton" class="text-[10px] font-bold text-app-hint hover:text-app-text transition" type="button">Очистити</button>
+        <div class="rounded-2xl border border-[var(--app-border)] bg-[var(--app-section-bg)] p-3.5">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-app-hint">Журнал подій процесу</span>
+            <button id="clearProcessLogButton" class="text-[11px] font-medium text-app-hint transition hover:text-app-text" type="button">Очистити</button>
           </div>
-          <div id="processEventLog" class="max-h-52 space-y-2 overflow-y-auto text-[11px] font-mono scroll-area pr-1"></div>
+          <div id="processEventLog" class="max-h-52 space-y-2 overflow-y-auto pr-1 font-mono text-[11px] tabular-nums scroll-area"></div>
         </div>
       </div>
 
       <!-- Підвал -->
-      <div class="safe-left safe-right border-t border-app-hint/10 p-3 bg-app-surface/90 text-[10px] text-app-hint">
+      <div class="safe-bottom safe-left safe-right border-t border-[var(--app-border)] bg-[var(--app-secondary-bg)] px-4 py-3 text-[11px] text-app-hint">
         <div class="flex items-center justify-between">
-          <span>Остання затримка: <strong id="processLastLatency" class="text-app-text">1.49 с</strong></span>
-          <span>База: <strong class="text-emerald-500">Supabase OK</strong></span>
+          <span>Остання затримка: <strong id="processLastLatency" class="font-mono tabular-nums text-app-text">1.49 с</strong></span>
+          <span>База: <strong class="text-emerald-400">Supabase OK</strong></span>
         </div>
       </div>
     </aside>
 
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-[min(86vw,300px)] -translate-x-full flex-col border-r surface bg-app-surface shadow-soft transition-transform duration-300 ease-out md:relative md:z-20 md:w-[272px] md:translate-x-0 desktop-shadow" aria-label="Колоди">
-      <div class="safe-top safe-left safe-right border-b border-app-hint/10 px-3 pb-3">
-        <div class="flex items-center gap-2.5">
-          <div class="ai-gradient flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-lg shadow-violet-500/20">
-            <i data-lucide="layers-3" class="h-4 w-4" aria-hidden="true"></i>
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-extrabold tracking-tight">Anki Gemini</p>
-            <p class="text-[11px] font-medium text-app-hint">Deck workspace</p>
-          </div>
-          <button id="closeSidebarButton" class="icon-button md:hidden" type="button" aria-label="Закрити меню">
-            <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
-          </button>
-        </div>
-
-        <div class="mt-3 flex items-center gap-2.5 rounded-xl muted-surface border p-2.5">
-          <div class="relative shrink-0">
-            <div id="sidebarAvatar" class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full ai-gradient text-xs font-bold text-white">—</div>
-            <span class="absolute bottom-0 right-0 h-2 w-2 rounded-full border-2 border-app-surface bg-emerald-500"></span>
-          </div>
-          <div class="min-w-0 flex-1">
-            <p id="sidebarUserName" class="truncate text-xs font-bold">Не авторизовано</p>
-            <p id="sidebarUserStatus" class="truncate text-[10px] text-app-hint">Вхід не виконано</p>
-          </div>
-        </div>
-
-        <div class="mt-2.5 grid grid-cols-2 gap-2">
-          <button id="myDecksButton" class="primary-button flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-bold shadow-sm transition hover:brightness-95" type="button">
-            <i data-lucide="library-big" class="h-4 w-4" aria-hidden="true"></i>
-            Колоди
-          </button>
-          <button id="stylesNavButton" class="ghost-button flex items-center justify-center gap-1.5 rounded-xl border muted-surface border-app-hint/10 px-2 py-2 text-[11px] font-bold transition hover:bg-app-hint/5" type="button">
-            <i data-lucide="palette" class="h-4 w-4 text-violet-400" aria-hidden="true"></i>
-            Стилі
-          </button>
-        </div>
-
-        <button id="sidebarProcessButton" class="ghost-button mt-2 flex w-full items-center justify-between rounded-xl border muted-surface border-app-hint/10 px-3 py-2 text-xs font-bold transition hover:bg-app-hint/5" type="button" title="Відкрити монітор процесів">
-          <span class="flex items-center gap-2">
-            <i data-lucide="cpu" class="h-4 w-4 text-violet-400" aria-hidden="true"></i>
-            Процеси та ШІ
-          </span>
-          <span id="sidebarProcessBadge" class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-500">Готовий</span>
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-[min(86vw,300px)] -translate-x-full flex-col border-r border-[var(--app-border)] bg-[var(--app-secondary-bg)] shadow-soft transition-all duration-300 ease-out md:relative md:z-20 md:w-[276px] md:translate-x-0 desktop-shadow" aria-label="Колоди">
+      <div class="safe-top safe-left safe-right flex h-14 shrink-0 items-center justify-between border-b border-[var(--app-border)] px-3">
+        <span class="px-1 text-sm font-bold tracking-tight text-app-text">Anki AI Workspace</span>
+        <button id="closeSidebarButton" class="icon-button h-8 w-8" type="button" aria-label="Згорнути меню">
+          <i data-lucide="panel-left-close" class="h-4 w-4" aria-hidden="true"></i>
         </button>
       </div>
 
+      <div class="safe-left safe-right shrink-0 space-y-2.5 px-3 pt-3 pb-2">
+        <button id="sidebarNewChatButton" class="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition" type="button">
+          <i data-lucide="plus" class="h-4 w-4 text-app-link" aria-hidden="true"></i>
+          Новий чат
+        </button>
+
+        <div class="grid grid-cols-2 gap-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] p-1" role="tablist" aria-label="Розділи панелі">
+          <button id="sidebarTabDecks" class="sidebar-tab is-active flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition" type="button" role="tab" aria-selected="true" aria-controls="sidebarDecksPane" data-sidebar-tab="decks">
+            <span>Колоди</span>
+            <span id="sidebarDecksCount" class="font-mono text-[10px] tabular-nums opacity-75">0</span>
+          </button>
+          <button id="sidebarTabChats" class="sidebar-tab flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition" type="button" role="tab" aria-selected="false" aria-controls="sidebarChatsPane" data-sidebar-tab="chats">
+            <span>Чати</span>
+            <span id="sidebarChatsCount" class="font-mono text-[10px] tabular-nums opacity-75">0</span>
+          </button>
+        </div>
+      </div>
+
       <div class="safe-left safe-right min-h-0 flex-1 overflow-y-auto scroll-area">
-        <section id="deckListPanel" class="px-3 py-3">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <h2 class="text-xs font-extrabold uppercase tracking-wide text-app-hint">Ваші колоди</h2>
-              <p id="deckSummary" class="mt-0.5 text-[10px] text-app-hint">0 карток у 0 колодах</p>
+        <section id="sidebarDecksPane" class="px-3 py-2" role="tabpanel" aria-labelledby="sidebarTabDecks">
+          <div id="deckListPanel">
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <p id="deckSummary" class="truncate text-[11px] font-medium text-app-hint">0 карток у 0 колодах</p>
+              <button id="addDeckButton" class="icon-button h-7 w-7 shrink-0" type="button" aria-label="Створити колоду" title="Створити колоду">
+                <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
+              </button>
             </div>
-            <button id="addDeckButton" class="icon-button h-8 w-8" type="button" aria-label="Створити колоду" title="Створити колоду">
-              <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
-            </button>
-          </div>
-          <div id="deckList" class="space-y-2.5"></div>
-          <div id="emptyDecksState" class="hidden rounded-2xl border border-dashed p-5 text-center muted-surface border-app-hint/30">
-            <div class="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-app-button/10 text-app-button">
-              <i data-lucide="library" class="h-4 w-4" aria-hidden="true"></i>
+
+            <div class="relative mb-2">
+              <i data-lucide="search" class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-app-hint" aria-hidden="true"></i>
+              <input id="sidebarDeckSearch" class="field-control rounded-xl py-1.5 pl-8 pr-3 text-xs" type="search" placeholder="Пошук колоди…" aria-label="Пошук колоди">
             </div>
-            <p class="mt-2 text-xs font-bold">Ще немає колод</p>
-            <p class="mt-1 text-[10px] text-app-hint">Створіть першу колоду або збережіть картки з чату.</p>
+
+            <div id="deckList" class="space-y-0.5"></div>
+            <div id="emptyDecksState" class="hidden rounded-xl border border-dashed border-[var(--app-border-strong)] p-5 text-center">
+              <div class="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-app-link/10 text-app-link">
+                <i data-lucide="library" class="h-4 w-4" aria-hidden="true"></i>
+              </div>
+              <p class="mt-2 text-xs font-semibold">Ще немає колод</p>
+              <p class="mt-1 text-[11px] text-app-hint">Створіть першу колоду або збережіть картки з чату.</p>
+            </div>
           </div>
+        </section>
+
+        <section id="sidebarChatsPane" class="hidden px-3 py-2" role="tabpanel" aria-labelledby="sidebarTabChats">
+          <div class="relative mb-2">
+            <i data-lucide="search" class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-app-hint" aria-hidden="true"></i>
+            <input id="sidebarChatSearch" class="field-control rounded-xl py-1.5 pl-8 pr-3 text-xs" type="search" placeholder="Пошук чату…" aria-label="Пошук чату">
+          </div>
+          <div id="sidebarChatList" class="space-y-0.5" role="listbox" aria-label="Історія чатів"></div>
         </section>
       </div>
 
-      <div class="safe-left safe-right border-t border-app-hint/10 px-3 py-2.5">
-        <div class="flex flex-col gap-2">
-          <div class="flex items-center gap-2 text-[10px] font-medium text-app-hint">
-            <span id="storageStatusDot" class="h-2 w-2 rounded-full bg-emerald-500"></span>
-            <span id="storageStatusText">Дані збережено локально</span>
+      <div class="safe-bottom safe-left safe-right shrink-0 border-t border-[var(--app-border)] p-2">
+        <button id="openAccountSettingsButton" class="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-[var(--app-input-bg)]" type="button" aria-label="Налаштування акаунта">
+          <div id="sidebarAvatar" class="ai-gradient flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white">—</div>
+          <div class="min-w-0 flex-1">
+            <p id="sidebarUserName" class="truncate text-xs font-semibold text-app-text">Не авторизовано</p>
+            <p class="truncate text-[10px] text-app-hint">Налаштування акаунта</p>
           </div>
-          <button id="logoutButton" class="ghost-button flex w-full items-center justify-center gap-2 rounded-lg border muted-surface border-app-hint/10 px-3 py-1.5 text-[11px] font-bold transition hover:bg-red-500/8 hover:text-red-500" type="button">
-            Вийти
-          </button>
-        </div>
+          <i data-lucide="settings" class="h-4 w-4 shrink-0 text-app-hint" aria-hidden="true"></i>
+        </button>
       </div>
     </aside>
 
     <main class="chat-workspace relative flex min-w-0 flex-1 flex-col bg-app-bg">
-      <header class="header safe-top safe-left safe-right z-20 flex min-h-[var(--header-height)] shrink-0 items-center gap-3 border-b border-app-hint/10 bg-app-bg/95 px-3 backdrop-blur-xl sm:px-5">
-        <button id="openSidebarButton" class="icon-button -ml-1 md:hidden" type="button" aria-label="Відкрити меню">
-          <i data-lucide="menu" class="h-6 w-6" aria-hidden="true"></i>
-        </button>
+      <header class="header safe-top safe-left safe-right z-20 flex h-[var(--header-height)] min-h-[var(--header-height)] shrink-0 items-center justify-between gap-3 border-b border-[var(--app-border)] bg-app-bg/95 px-3 backdrop-blur-xl sm:px-5">
+        <div class="flex min-w-0 items-center gap-2">
+          <button id="openSidebarButton" class="icon-button -ml-1 shrink-0" type="button" aria-label="Відкрити або згорнути меню">
+            <i data-lucide="panel-left" class="h-5 w-5" aria-hidden="true"></i>
+          </button>
 
-        <div class="ai-gradient flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg shadow-violet-500/20 sm:h-11 sm:w-11">
-          <i data-lucide="sparkles" class="h-5 w-5" aria-hidden="true"></i>
-        </div>
-
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <h1 class="hidden truncate text-sm font-extrabold tracking-tight sm:block sm:text-base">Anki Gemini Workspace</h1>
-            <span class="hidden rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-500 sm:inline-flex">AI</span>
-          </div>
-          <button id="chatSwitcherButton" class="mt-0.5 flex min-w-0 max-w-full items-center gap-1.5 rounded-lg text-xs font-bold text-app-hint transition hover:text-app-text" type="button" aria-haspopup="listbox" aria-expanded="false" title="Історія чатів">
-            <i data-lucide="messages-square" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+          <button id="chatSwitcherButton" class="flex min-w-0 max-w-[14rem] items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-app-text transition hover:bg-[var(--app-input-bg)] sm:max-w-xs" type="button" aria-haspopup="listbox" aria-expanded="false" title="Історія чатів">
             <span id="activeChatTitle" class="truncate">Новий чат</span>
-            <i data-lucide="chevron-down" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+            <i data-lucide="chevron-down" class="h-3.5 w-3.5 shrink-0 text-app-hint" aria-hidden="true"></i>
           </button>
         </div>
 
-        <div id="chatPanel" class="absolute left-3 right-3 top-[var(--header-height)] z-30 hidden max-w-sm overflow-hidden rounded-2xl border border-app-hint/15 bg-app-surface shadow-soft sm:left-5">
-          <div class="flex items-center justify-between gap-2 border-b border-app-hint/10 px-3 py-2">
-            <p class="text-[11px] font-extrabold uppercase tracking-wider text-app-hint">Чати</p>
-            <button id="newChatButton" class="flex items-center gap-1.5 rounded-lg bg-app-button px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:opacity-90" type="button">
+        <div id="chatPanel" class="absolute left-3 right-3 top-[var(--header-height)] z-30 hidden max-w-sm overflow-hidden rounded-xl border border-[var(--app-border)] bg-app-bg shadow-soft sm:left-5">
+          <div class="flex items-center justify-between gap-2 border-b border-[var(--app-border)] px-3 py-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-app-hint">Чати</p>
+            <button id="newChatButton" class="flex items-center gap-1.5 rounded-lg bg-app-button px-2.5 py-1.5 text-[11px] font-semibold text-app-button-text transition hover:opacity-90" type="button">
               <i data-lucide="plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
               Новий
             </button>
@@ -308,69 +309,63 @@
           <div id="chatList" class="scroll-area max-h-72 overflow-y-auto p-1.5" role="listbox" aria-label="Список чатів"></div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <button id="openProcessDrawerButton" class="icon-button relative shrink-0" type="button" aria-label="Монітор процесів ШІ" title="Монітор процесів та пошуку моделей">
-            <i data-lucide="activity" class="h-5 w-5 text-violet-400" aria-hidden="true"></i>
-            <span class="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-              <span id="processHeaderPing" class="hidden absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-75"></span>
-              <span id="processHeaderDot" class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-            </span>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <button id="headerStylesButton" class="ghost-button flex h-9 items-center gap-1.5 px-2.5 text-xs font-semibold sm:px-3" type="button" aria-label="Стилі карток" title="Бібліотека стилів">
+            <i data-lucide="palette" class="h-4 w-4 text-app-hint" aria-hidden="true"></i>
+            <span class="hidden sm:inline">Стилі</span>
           </button>
-          <button id="themeToggleButton" class="icon-button shrink-0" type="button" aria-label="Перемкнути тему" aria-pressed="false" title="Світла або темна тема">
-            <i data-lucide="moon" class="h-5 w-5" aria-hidden="true"></i>
+          <button id="openProcessDrawerButton" class="ghost-button flex h-9 items-center gap-1.5 px-2.5 text-xs font-semibold sm:px-3" type="button" aria-label="Процеси" title="Монітор процесів та пошуку моделей">
+            <i data-lucide="activity" class="h-4 w-4 text-app-hint" aria-hidden="true"></i>
+            <span class="hidden sm:inline">Процеси</span>
           </button>
-          <div class="hidden text-right sm:block">
-            <p id="headerUserName" class="max-w-36 truncate text-xs font-bold">Не авторизовано</p>
-            <p id="headerUserStatus" class="max-w-36 truncate text-[10px] text-app-hint">Вхід не виконано</p>
-          </div>
-          <div id="headerAvatar" class="ai-gradient flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white">—</div>
         </div>
       </header>
 
-      <section id="messages" class="chat-messages scroll-area min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6 sm:py-7" aria-live="polite" aria-label="Повідомлення чату"></section>
+      <section id="messages" class="chat-messages scroll-area min-h-0 flex-1 overflow-y-auto px-3 py-6 sm:px-6 sm:py-8" aria-live="polite" aria-label="Повідомлення чату"></section>
 
-      <footer class="footer safe-bottom safe-left safe-right z-10 shrink-0 border-t border-app-hint/10 bg-app-bg/95 px-3 pt-3 backdrop-blur-xl sm:px-5">
-        <div id="attachmentPreview" class="mx-auto mb-2 hidden max-w-4xl items-center gap-3 rounded-2xl border border-app-link/20 bg-app-link/5 px-3 py-2">
-          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-app-link/10 text-app-button">
-            <i data-lucide="file-text" class="h-4 w-4" aria-hidden="true"></i>
+      <footer class="footer safe-bottom safe-left safe-right z-10 shrink-0 bg-app-bg/95 px-3 pt-2 backdrop-blur-xl sm:px-5">
+        <form id="chatForm" class="composer-box mx-auto flex w-full max-w-[820px] flex-col rounded-2xl border border-[var(--app-border-strong)] bg-[var(--app-input-bg)] p-2.5 shadow-soft">
+          <div id="attachmentPreview" class="mb-2 hidden items-center gap-3 rounded-xl border border-[var(--app-border)] bg-app-surface px-3 py-2">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-app-link/10 text-app-link">
+              <i data-lucide="file-text" class="h-4 w-4" aria-hidden="true"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p id="attachmentName" class="truncate text-xs font-semibold"></p>
+              <p id="attachmentSize" class="text-[10px] text-app-hint"></p>
+            </div>
+            <button id="removeAttachmentButton" class="icon-button h-7 w-7" type="button" aria-label="Прибрати файл">
+              <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
+            </button>
           </div>
-          <div class="min-w-0 flex-1">
-            <p id="attachmentName" class="truncate text-xs font-bold"></p>
-            <p id="attachmentSize" class="text-[10px] text-app-hint"></p>
-          </div>
-          <button id="removeAttachmentButton" class="icon-button h-8 w-8" type="button" aria-label="Прибрати файл">
-            <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
-          </button>
-        </div>
 
-        <div id="generationStylePicker" class="relative mx-auto mb-2 max-w-4xl">
-          <button id="generationStyleButton" class="flex w-full items-center gap-2.5 rounded-2xl border border-app-hint/10 bg-app-surface px-3 py-2 text-left transition hover:border-app-link/40 hover:bg-app-input-bg" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="generationStyleList" aria-label="Стиль для нових карток">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-app-link/10 text-app-link">
-              <i data-lucide="palette" class="h-4 w-4" aria-hidden="true"></i>
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-[9px] font-bold uppercase tracking-wider text-app-hint">Стиль для нових карток</span>
-              <span id="generationStyleLabel" class="block truncate text-xs font-bold">Авто — стиль підбере Gemini</span>
-            </span>
-            <i id="generationStyleChevron" data-lucide="chevron-down" class="h-4 w-4 shrink-0 text-app-hint transition-transform duration-200" aria-hidden="true"></i>
-          </button>
-          <div id="generationStyleList" class="scroll-area absolute inset-x-0 bottom-full z-30 mb-2 hidden max-h-[min(22rem,60vh)] flex-col overflow-hidden rounded-2xl border surface bg-app-surface p-1.5 shadow-soft" role="listbox" aria-label="Список стилів" tabindex="-1"></div>
-        </div>
-
-        <form id="chatForm" class="mx-auto flex max-w-4xl items-end gap-2 rounded-[1.35rem] border border-app-hint/10 bg-app-surface p-2 shadow-soft">
-          <input id="fileInput" class="hidden" type="file" accept=".png,.jpg,.jpeg,.webp,.heic,.txt,.md,.csv,.pdf">
-          <button id="attachButton" class="icon-button shrink-0" type="button" aria-label="Прикріпити файл" title="Прикріпити фото дошки або .txt, .pdf, .md, .csv">
-            <i data-lucide="paperclip" class="h-5 w-5" aria-hidden="true"></i>
-          </button>
-          <label class="flex min-w-0 flex-1 items-center">
+          <label class="flex w-full min-w-0 items-center px-1.5">
             <span class="sr-only">Повідомлення</span>
-            <textarea id="messageInput" class="max-h-40 min-h-[2.75rem] w-full resize-none bg-transparent px-1 py-2.5 text-sm leading-6 text-app-text outline-none placeholder:text-app-hint" rows="1" maxlength="6000" placeholder="Поставте запитання або попросіть створити картки…"></textarea>
+            <textarea id="messageInput" class="max-h-44 min-h-[2.75rem] w-full resize-none bg-transparent py-1.5 text-sm leading-6 text-app-text outline-none placeholder:text-app-hint" rows="1" maxlength="6000" placeholder="Поставте запитання або попросіть створити картки…"></textarea>
           </label>
-          <button id="sendButton" class="primary-button flex shrink-0 items-center justify-center transition" type="submit" aria-label="Надіслати" disabled>
-            <i data-lucide="send-horizontal" class="h-5 w-5" aria-hidden="true"></i>
-          </button>
+
+          <div class="mt-1.5 flex items-center justify-between gap-2 pt-1">
+            <div class="flex min-w-0 items-center gap-1.5">
+              <input id="fileInput" class="hidden" type="file" accept=".png,.jpg,.jpeg,.webp,.heic,.txt,.md,.csv,.pdf">
+              <button id="attachButton" class="icon-button shrink-0" type="button" aria-label="Прикріпити файл" title="Прикріпити фото дошки або .txt, .pdf, .md, .csv">
+                <i data-lucide="paperclip" class="h-4 w-4" aria-hidden="true"></i>
+              </button>
+
+              <div id="generationStylePicker" class="relative min-w-0">
+                <button id="generationStyleButton" class="flex max-w-[13rem] items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-transparent px-2.5 py-1.5 text-left text-xs font-medium text-app-hint transition hover:border-[var(--app-border-strong)] hover:text-app-text sm:max-w-xs" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="generationStyleList" aria-label="Стиль для нових карток">
+                  <i data-lucide="palette" class="h-3.5 w-3.5 shrink-0 text-app-link" aria-hidden="true"></i>
+                  <span id="generationStyleLabel" class="truncate">Авто — стиль підбере Gemini</span>
+                  <i id="generationStyleChevron" data-lucide="chevron-down" class="h-3.5 w-3.5 shrink-0 transition-transform duration-200" aria-hidden="true"></i>
+                </button>
+                <div id="generationStyleList" class="scroll-area absolute bottom-full left-0 z-30 mb-2 hidden max-h-[min(22rem,60vh)] w-72 flex-col overflow-hidden rounded-2xl border surface bg-app-surface p-1.5 shadow-soft sm:w-80" role="listbox" aria-label="Список стилів" tabindex="-1"></div>
+              </div>
+            </div>
+
+            <button id="sendButton" class="primary-button flex shrink-0 items-center justify-center rounded-full transition" type="submit" aria-label="Надіслати" disabled>
+              <i data-lucide="arrow-up" class="h-4 w-4" aria-hidden="true"></i>
+            </button>
+          </div>
         </form>
-        <p class="mx-auto mt-2 hidden max-w-4xl text-center text-[10px] text-app-hint sm:block">Натисніть Enter для відправки · Shift + Enter для нового рядка</p>
+        <p class="mx-auto mt-2 hidden w-full max-w-[820px] text-center text-[11px] text-app-hint sm:block">Enter — надіслати · Shift + Enter — новий рядок</p>
       </footer>
     </main>
   </div>
@@ -379,23 +374,19 @@
        Раніше редактор жив у вузькій бічній панелі, через що CSS і список
        карток не вміщалися. Тепер це overlay, а панель лишається лише
        навігацією по колодах. -->
-  <div id="deckWindow" class="fixed inset-0 z-[75] hidden items-center justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="editorDeckTitle">
-    <div id="editorPanel" class="modal-enter safe-top safe-bottom flex h-full w-full max-w-5xl flex-col overflow-hidden border surface bg-app-surface shadow-soft sm:h-[min(92vh,940px)] sm:rounded-3xl">
-      <div class="flex items-start gap-3 border-b border-app-hint/10 p-4 sm:p-5">
-        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-app-link/10 text-app-button">
-          <i data-lucide="square-pen" class="h-5 w-5" aria-hidden="true"></i>
-        </div>
+  <div id="deckWindow" class="fixed inset-0 z-[75] hidden items-center justify-center bg-black/55 p-0 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="editorDeckTitle">
+    <div id="editorPanel" class="modal-enter safe-top safe-bottom flex h-full w-full max-w-4xl flex-col overflow-hidden border border-[var(--app-border)] bg-app-bg shadow-soft sm:h-[min(92vh,900px)] sm:rounded-2xl">
+      <div class="flex items-start justify-between gap-3 border-b border-[var(--app-border)] px-5 py-4">
         <div class="min-w-0 flex-1">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-app-button">Вікно колоди</p>
-          <h2 id="editorDeckTitle" class="mt-0.5 truncate text-lg font-extrabold">Колода</h2>
-          <p id="editorDeckPath" class="mt-0.5 truncate text-[11px] font-medium text-app-hint"></p>
+          <h2 id="editorDeckTitle" class="truncate font-serif text-lg font-semibold text-app-text">Колода</h2>
+          <p id="editorDeckPath" class="mt-0.5 truncate text-xs text-app-hint"></p>
         </div>
-        <button id="editorBackButton" class="icon-button -mr-2 -mt-2" type="button" aria-label="Закрити вікно колоди">
-          <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+        <button id="editorBackButton" class="icon-button -mr-1 h-8 w-8 shrink-0" type="button" aria-label="Закрити вікно колоди">
+          <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
         </button>
       </div>
 
-      <div id="deckTabs" class="flex shrink-0 gap-1 border-b border-app-hint/10 px-3 pt-2 sm:px-5" role="tablist" aria-label="Розділи колоди">
+      <div id="deckTabs" class="flex shrink-0 gap-1 border-b border-[var(--app-border)] px-4 sm:px-5" role="tablist" aria-label="Розділи колоди">
         <button id="deckTabCards" class="deck-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="deckCardsPane" data-deck-tab="cards">
           <i data-lucide="layers" class="h-4 w-4" aria-hidden="true"></i>
           Картки
@@ -413,20 +404,20 @@
       <div class="min-h-0 flex-1 overflow-y-auto scroll-area">
         <section id="deckCardsPane" class="p-4 sm:p-5" role="tabpanel" aria-labelledby="deckTabCards">
           <div class="flex items-center gap-2">
-            <button id="previousCardButton" class="icon-button border muted-surface border-app-hint/10" type="button" aria-label="Попередня картка">
-              <i data-lucide="chevron-left" class="h-5 w-5" aria-hidden="true"></i>
+            <button id="previousCardButton" class="icon-button border border-[var(--app-border)]" type="button" aria-label="Попередня картка">
+              <i data-lucide="chevron-left" class="h-4 w-4" aria-hidden="true"></i>
             </button>
             <label class="min-w-0 flex-1">
               <span class="sr-only">Обрати картку</span>
-              <select id="editorCardSelect" class="w-full appearance-none rounded-xl border muted-surface border-app-hint/10 bg-app-bg px-3 py-2.5 text-sm font-semibold text-app-text"></select>
+              <select id="editorCardSelect" class="w-full appearance-none rounded-xl border border-[var(--app-border)] bg-[var(--app-section-bg)] px-3 py-2 text-sm font-medium text-app-text"></select>
             </label>
-            <button id="nextCardButton" class="icon-button border muted-surface border-app-hint/10" type="button" aria-label="Наступна картка">
-              <i data-lucide="chevron-right" class="h-5 w-5" aria-hidden="true"></i>
+            <button id="nextCardButton" class="icon-button border border-[var(--app-border)]" type="button" aria-label="Наступна картка">
+              <i data-lucide="chevron-right" class="h-4 w-4" aria-hidden="true"></i>
             </button>
           </div>
 
           <div class="mt-3 flex items-center justify-between text-xs text-app-hint">
-            <span id="editorCardPosition">Картка 1 з 1</span>
+            <span id="editorCardPosition" class="font-mono tabular-nums">Картка 1 з 1</span>
             <span id="editorSavedState" class="flex items-center gap-1.5">
               <i data-lucide="cloud-check" class="h-3.5 w-3.5" aria-hidden="true"></i>
               Збережено
@@ -436,44 +427,44 @@
           <div id="editorFields" class="mt-5 grid gap-4 sm:grid-cols-2"></div>
 
           <div class="mt-6 grid grid-cols-2 gap-2">
-            <button id="saveCardButton" class="primary-button flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold" type="button">
+            <button id="saveCardButton" class="primary-button flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold" type="button">
               <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
               Зберегти
             </button>
-            <button id="addCardButton" class="ghost-button flex items-center justify-center gap-2 rounded-xl border muted-surface border-app-hint/10 px-3 py-3 text-sm font-bold" type="button">
+            <button id="addCardButton" class="ghost-button flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold" type="button">
               <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
               Нова картка
             </button>
           </div>
-          <button id="deleteCardButton" class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-500 transition hover:bg-red-500/10" type="button">
+          <button id="deleteCardButton" class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10" type="button">
             <i data-lucide="trash-2" class="h-4 w-4" aria-hidden="true"></i>
             Видалити картку
           </button>
         </section>
 
-        <section id="deckStylePane" class="hidden p-4 sm:p-5" role="tabpanel" aria-labelledby="deckTabStyle">
-          <div class="rounded-2xl border border-violet-500/25 bg-violet-500/5 p-4">
+        <section id="deckStylePane" class="hidden space-y-5 p-4 sm:p-5" role="tabpanel" aria-labelledby="deckTabStyle">
+          <div class="rounded-2xl border border-[var(--app-border)] bg-[var(--app-section-bg)] p-4">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-violet-400">Активний стиль колоди</p>
-                <p id="editorStyleName" class="deck-style-active-name mt-1 truncate text-sm font-extrabold">Стиль не вибрано</p>
-                <p class="mt-1 text-[11px] leading-5 text-app-hint">Стиль спільний для акаунта: зміна тут застосується до всіх колод, які його використовують.</p>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-app-link">Активний стиль колоди</p>
+                <p id="editorStyleName" class="deck-style-active-name mt-1 truncate text-sm font-semibold">Стиль не вибрано</p>
+                <p class="mt-1 text-xs leading-5 text-app-hint">Стиль спільний для акаунта: зміна тут застосується до всіх колод, які його використовують.</p>
               </div>
-              <button id="openStylesButton" class="ghost-button flex shrink-0 items-center justify-center gap-1.5 rounded-xl border muted-surface border-app-hint/10 px-3 py-2 text-xs font-bold transition hover:bg-app-hint/5" type="button" title="Бібліотека стилів акаунта">
-                <i data-lucide="library" class="h-3.5 w-3.5 text-violet-400" aria-hidden="true"></i>
+              <button id="openStylesButton" class="ghost-button flex shrink-0 items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold" type="button" title="Бібліотека стилів акаунта">
+                <i data-lucide="library" class="h-3.5 w-3.5 text-app-link" aria-hidden="true"></i>
                 Бібліотека
               </button>
             </div>
             <label class="mt-3 block">
-              <span class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-app-hint">Назва стилю</span>
+              <span class="mb-1 block text-[11px] font-medium text-app-hint">Назва стилю</span>
               <input id="deckStyleNameInput" class="field-control" type="text" maxlength="60" autocomplete="off" placeholder="Наприклад: темний">
             </label>
           </div>
 
-          <div class="mt-5">
+          <div>
             <div class="mb-2 flex items-center justify-between gap-2">
-              <h3 class="text-xs font-extrabold uppercase tracking-wide text-app-hint">Стилі акаунта</h3>
-              <button id="createDeckStyleButton" class="ghost-button flex items-center gap-1.5 rounded-lg border muted-surface border-app-hint/10 px-2.5 py-1.5 text-[11px] font-bold transition hover:bg-app-hint/5" type="button">
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-app-hint">Стилі акаунта</h3>
+              <button id="createDeckStyleButton" class="ghost-button flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold" type="button">
                 <i data-lucide="plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
                 Створити з CSS
               </button>
@@ -481,57 +472,57 @@
             <div id="deckStyleList" class="grid gap-2 sm:grid-cols-2"></div>
           </div>
 
-          <div class="mt-6">
-            <button id="deckStyleToggle" class="flex w-full items-center justify-between gap-2 rounded-xl border muted-surface border-app-hint/10 px-3 py-2.5 text-left transition hover:bg-app-hint/5" type="button" aria-expanded="false" aria-controls="deckStylePanel">
-              <span class="flex min-w-0 items-center gap-2 text-xs font-bold">
-                <i data-lucide="braces" class="h-3.5 w-3.5 shrink-0 text-violet-400" aria-hidden="true"></i>
+          <div>
+            <button id="deckStyleToggle" class="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-section-bg)] px-3.5 py-2.5 text-left transition hover:border-[var(--app-border-strong)]" type="button" aria-expanded="false" aria-controls="deckStylePanel">
+              <span class="flex min-w-0 items-center gap-2 text-xs font-semibold text-app-text">
+                <i data-lucide="braces" class="h-3.5 w-3.5 shrink-0 text-app-link" aria-hidden="true"></i>
                 Ручний CSS активного стилю
               </span>
               <i data-lucide="chevron-down" id="deckStyleChevron" class="h-4 w-4 shrink-0 text-app-hint transition-transform" aria-hidden="true"></i>
             </button>
 
             <div id="deckStylePanel" class="mt-3 hidden">
-              <p class="mb-2 text-[11px] leading-relaxed text-app-hint">
+              <p class="mb-2 text-xs leading-relaxed text-app-hint">
                 Один CSS на всі поля. Він зберігається у спільному стилі та потрапляє у файл <span class="font-mono">.apkg</span>.
               </p>
               <label class="block">
                 <span class="sr-only">CSS колоди</span>
                 <textarea id="editorModelCss" class="field-control min-h-40 font-mono text-xs leading-5" spellcheck="false" placeholder=".card {&#10;  font-family: system-ui, sans-serif;&#10;}&#10;&#10;.anki-field-name {&#10;  text-transform: none;&#10;}"></textarea>
               </label>
-              <button id="saveDeckStyleButton" class="ghost-button mt-2 flex w-full items-center justify-center gap-2 rounded-xl border muted-surface border-app-hint/10 px-3 py-2.5 text-sm font-bold transition hover:bg-app-hint/5" type="button">
-                <i data-lucide="paint-bucket" class="h-4 w-4 text-violet-400" aria-hidden="true"></i>
+              <button id="saveDeckStyleButton" class="ghost-button mt-2 flex w-full items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold" type="button">
+                <i data-lucide="paint-bucket" class="h-4 w-4 text-app-link" aria-hidden="true"></i>
                 Зберегти стиль для всіх колод
               </button>
             </div>
           </div>
         </section>
 
-        <section id="deckSettingsPane" class="hidden p-4 sm:p-5" role="tabpanel" aria-labelledby="deckTabSettings">
-          <div class="rounded-2xl border muted-surface border-app-hint/15 p-4">
-            <h3 class="text-xs font-extrabold uppercase tracking-wide text-app-hint">Колода</h3>
+        <section id="deckSettingsPane" class="hidden space-y-4 p-4 sm:p-5" role="tabpanel" aria-labelledby="deckTabSettings">
+          <div class="rounded-2xl border border-[var(--app-border)] bg-[var(--app-section-bg)] p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-app-hint">Колода</h3>
             <dl class="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-              <div class="rounded-xl bg-app-hint/5 px-3 py-2">
-                <dt class="text-[10px] font-bold uppercase text-app-hint">Карток</dt>
-                <dd id="deckSettingsCardCount" class="mt-0.5 font-bold">0</dd>
+              <div class="rounded-xl border border-[var(--app-border)] bg-app-bg px-3 py-2.5">
+                <dt class="text-[10px] font-semibold uppercase text-app-hint">Карток</dt>
+                <dd id="deckSettingsCardCount" class="mt-0.5 font-mono font-bold tabular-nums text-app-text">0</dd>
               </div>
-              <div class="rounded-xl bg-app-hint/5 px-3 py-2">
-                <dt class="text-[10px] font-bold uppercase text-app-hint">Стиль</dt>
-                <dd id="deckSettingsStyleName" class="mt-0.5 truncate font-bold">—</dd>
+              <div class="rounded-xl border border-[var(--app-border)] bg-app-bg px-3 py-2.5">
+                <dt class="text-[10px] font-semibold uppercase text-app-hint">Стиль</dt>
+                <dd id="deckSettingsStyleName" class="mt-0.5 truncate font-semibold text-app-text">—</dd>
               </div>
             </dl>
-            <p class="mt-3 text-[11px] leading-5 text-app-hint">Назву й місце в дереві змінюйте в списку колод: там же перенесення в іншу гілку.</p>
+            <p class="mt-3 text-xs leading-5 text-app-hint">Назву й місце в дереві змінюйте в списку колод: там же перенесення в іншу гілку.</p>
           </div>
 
-          <div class="mt-4 grid gap-2 sm:grid-cols-3">
-            <button id="deckSettingsPreviewButton" class="ghost-button flex items-center justify-center gap-2 rounded-xl border muted-surface border-app-hint/10 px-3 py-2.5 text-xs font-bold transition hover:bg-emerald-500/10 hover:text-emerald-500" type="button" title="Переглянути картки як в Anki">
-              <i data-lucide="eye" class="h-4 w-4" aria-hidden="true"></i>
+          <div class="grid gap-2 sm:grid-cols-3">
+            <button id="deckSettingsPreviewButton" class="ghost-button flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold" type="button" title="Переглянути картки як в Anki">
+              <i data-lucide="eye" class="h-4 w-4 text-app-hint" aria-hidden="true"></i>
               Переглянути картки
             </button>
-            <button id="deckSettingsDownloadButton" class="ghost-button flex items-center justify-center gap-2 rounded-xl border muted-surface border-app-hint/10 px-3 py-2.5 text-xs font-bold transition hover:bg-app-link/8 hover:text-app-button" type="button">
-              <i data-lucide="download" class="h-4 w-4" aria-hidden="true"></i>
+            <button id="deckSettingsDownloadButton" class="ghost-button flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold" type="button">
+              <i data-lucide="download" class="h-4 w-4 text-app-hint" aria-hidden="true"></i>
               Завантажити .apkg
             </button>
-            <button id="clearDeckButton" class="flex items-center justify-center gap-2 rounded-xl border border-red-500/20 px-3 py-2.5 text-xs font-bold text-red-500/80 transition hover:bg-red-500/10 hover:text-red-500" type="button">
+            <button id="clearDeckButton" class="flex items-center justify-center gap-2 rounded-xl border border-red-500/20 px-3 py-2.5 text-xs font-semibold text-red-400 transition hover:bg-red-500/10" type="button">
               <i data-lucide="eraser" class="h-4 w-4" aria-hidden="true"></i>
               Очистити від карток
             </button>
@@ -541,44 +532,41 @@
     </div>
   </div>
 
-  <div id="deckModal" class="safe-top safe-bottom fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/50 p-2.5 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="deckModalTitle">
-    <div id="deckModalPanel" class="modal-enter flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl border surface bg-app-surface p-4 shadow-soft sm:p-6">
-      <div class="flex shrink-0 items-start gap-3">
-        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-app-link/10 text-app-button sm:h-11 sm:w-11">
-          <i data-lucide="library-big" class="h-5 w-5" aria-hidden="true"></i>
-        </div>
+  <div id="deckModal" class="safe-top safe-bottom fixed inset-0 z-[80] hidden items-center justify-center bg-black/55 p-2.5 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="deckModalTitle">
+    <div id="deckModalPanel" class="modal-enter flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--app-border)] bg-app-bg p-5 shadow-soft sm:p-6">
+      <div class="flex shrink-0 items-start justify-between gap-3">
         <div class="min-w-0 flex-1">
-          <h2 id="deckModalTitle" class="text-lg font-extrabold">Створити нову колоду</h2>
-          <p id="deckModalDescription" class="mt-0.5 text-sm leading-5 text-app-hint">Додайте назву для нової колоди.</p>
+          <h2 id="deckModalTitle" class="font-serif text-lg font-semibold text-app-text">Створити нову колоду</h2>
+          <p id="deckModalDescription" class="mt-0.5 text-xs leading-5 text-app-hint">Додайте назву для нової колоди.</p>
         </div>
-        <button id="closeDeckModalButton" class="icon-button -mr-2 -mt-2" type="button" aria-label="Закрити">
-          <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+        <button id="closeDeckModalButton" class="icon-button -mr-1 h-8 w-8 shrink-0" type="button" aria-label="Закрити">
+          <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
         </button>
       </div>
 
       <div id="saveDeckOptionsWrap" class="mt-4 hidden min-h-0 flex-1 flex-col">
         <div class="mb-2 flex shrink-0 items-center justify-between gap-2">
-          <p class="text-xs font-bold text-app-hint">Оберіть наявну колоду <span id="saveDeckCount" class="font-semibold opacity-75"></span></p>
-          <button id="toggleAllModalDecksButton" class="hidden shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-app-link transition hover:bg-app-link/10" type="button">Згорнути всі</button>
+          <p class="text-xs font-medium text-app-hint">Оберіть наявну колоду <span id="saveDeckCount" class="font-mono tabular-nums opacity-75"></span></p>
+          <button id="toggleAllModalDecksButton" class="surface hidden shrink-0 rounded-xl border px-2.5 py-1 text-[11px] font-semibold text-app-text transition hover:border-[var(--app-border-strong)]" type="button">Згорнути всі</button>
         </div>
         <div id="saveDeckSearchWrap" class="relative mb-2.5 shrink-0">
           <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-app-hint" aria-hidden="true"></i>
-          <input id="saveDeckSearch" class="field-control deck-modal-search" type="search" maxlength="120" placeholder="Пошук колоди або лекції…" autocomplete="off">
+          <input id="saveDeckSearch" class="field-control deck-modal-search rounded-xl" type="search" maxlength="120" placeholder="Пошук колоди або лекції…" autocomplete="off">
           <button id="clearSaveDeckSearchButton" class="hidden absolute right-2 top-1/2 h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-app-hint transition hover:bg-app-hint/10 hover:text-app-text" type="button" aria-label="Очистити пошук">
             <i data-lucide="x" class="h-3.5 w-3.5" aria-hidden="true"></i>
           </button>
         </div>
-        <div id="saveDeckOptions" class="grid min-h-0 flex-1 content-start gap-1.5 overflow-y-auto scroll-area pr-2"></div>
+        <div id="saveDeckOptions" class="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto scroll-area pr-1"></div>
       </div>
 
       <label id="newDeckFieldWrap" class="mt-3.5 block shrink-0 sm:mt-4">
-        <span class="mb-1.5 block text-xs font-bold text-app-hint">Назва нової колоди</span>
+        <span class="mb-1.5 block text-xs font-medium text-app-hint">Назва нової колоди</span>
         <input id="newDeckName" class="field-control" type="text" maxlength="240" placeholder="Наприклад, університет::математика::лекція 1" autocomplete="off">
       </label>
 
       <div class="mt-4 grid shrink-0 grid-cols-2 gap-2 sm:mt-5 sm:flex sm:justify-end">
-        <button id="cancelDeckModalButton" class="ghost-button rounded-xl border muted-surface border-app-hint/10 px-4 py-3 text-sm font-bold" type="button">Скасувати</button>
-        <button id="confirmDeckModalButton" class="primary-button flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold disabled:opacity-50" type="button">
+        <button id="cancelDeckModalButton" class="ghost-button px-4 py-2.5 text-xs font-semibold" type="button">Скасувати</button>
+        <button id="confirmDeckModalButton" class="primary-button flex items-center justify-center gap-2 rounded-xl bg-app-button px-5 py-2.5 text-xs font-semibold text-app-button-text disabled:opacity-50" type="button">
           <i data-lucide="check" class="h-4 w-4" aria-hidden="true"></i>
           <span id="confirmDeckModalText">Створити</span>
         </button>
@@ -586,52 +574,49 @@
     </div>
   </div>
 
-  <div id="styleModal" class="fixed inset-0 z-[86] hidden items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="styleModalTitle">
-    <div class="modal-enter safe-top safe-bottom flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl border surface bg-app-surface shadow-soft">
-      <div class="flex items-start gap-3 p-4 sm:p-5">
-        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-400">
-          <i data-lucide="library" class="h-5 w-5" aria-hidden="true"></i>
-        </div>
+  <div id="styleModal" class="fixed inset-0 z-[86] hidden items-center justify-center bg-black/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="styleModalTitle">
+    <div class="modal-enter safe-top safe-bottom flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--app-border)] bg-app-bg shadow-soft">
+      <div class="flex items-start justify-between gap-3 border-b border-[var(--app-border)] px-5 py-4">
         <div class="min-w-0 flex-1">
-          <h2 id="styleModalTitle" class="text-lg font-extrabold">Бібліотека стилів</h2>
-          <p id="styleModalDeckName" class="mt-1 truncate text-sm text-app-hint">Спільна для всіх колод акаунта</p>
+          <h2 id="styleModalTitle" class="font-serif text-lg font-semibold text-app-text">Бібліотека стилів</h2>
+          <p id="styleModalDeckName" class="mt-0.5 truncate text-xs text-app-hint">Спільна для всіх колод акаунта</p>
         </div>
-        <button id="closeStyleModalButton" class="icon-button -mr-2 -mt-2" type="button" aria-label="Закрити">
-          <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+        <button id="closeStyleModalButton" class="icon-button -mr-1 h-8 w-8 shrink-0" type="button" aria-label="Закрити">
+          <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
         </button>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto scroll-area px-4 pb-2 sm:px-5">
-        <p class="mb-2 text-[11px] leading-relaxed text-app-hint">
+      <div class="min-h-0 flex-1 overflow-y-auto scroll-area px-5 py-4">
+        <p class="mb-3 text-xs leading-relaxed text-app-hint">
           Кожен стиль — один CSS на всі поля. Стилі належать акаунту, а не колоді: ними можна поділитися між колодами й обрати один для Gemini.
         </p>
         <div id="styleList" class="grid gap-2"></div>
 
-        <div id="styleEditorWrap" class="mt-4 hidden rounded-2xl border muted-surface border-app-hint/15 p-3">
-          <h3 class="text-xs font-extrabold uppercase tracking-wide text-app-hint">Редагування стилю</h3>
+        <div id="styleEditorWrap" class="mt-4 hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-section-bg)] p-3.5">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-app-hint">Редагування стилю</h3>
           <label class="mt-2 block">
-            <span class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-app-hint">Назва</span>
+            <span class="mb-1 block text-[11px] font-medium text-app-hint">Назва</span>
             <input id="styleEditorName" class="field-control" type="text" maxlength="60" autocomplete="off">
           </label>
           <label class="mt-2 block">
-            <span class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-app-hint">CSS</span>
+            <span class="mb-1 block text-[11px] font-medium text-app-hint">CSS</span>
             <textarea id="styleEditorCss" class="field-control min-h-32 font-mono text-xs leading-5" spellcheck="false" placeholder=".card {&#10;  font-family: system-ui, sans-serif;&#10;}"></textarea>
           </label>
-          <button id="saveStyleEditorButton" class="ghost-button mt-2 flex w-full items-center justify-center gap-2 rounded-xl border muted-surface border-app-hint/10 px-3 py-2.5 text-sm font-bold transition hover:bg-app-hint/5" type="button">
-            <i data-lucide="save" class="h-4 w-4 text-violet-400" aria-hidden="true"></i>
+          <button id="saveStyleEditorButton" class="ghost-button mt-2.5 flex w-full items-center justify-center gap-2 px-3 py-2 text-xs font-semibold" type="button">
+            <i data-lucide="save" class="h-4 w-4 text-app-link" aria-hidden="true"></i>
             Зберегти для всього акаунта
           </button>
         </div>
       </div>
 
-      <div class="border-t border-app-hint/10 p-4 sm:p-5">
+      <div class="border-t border-[var(--app-border)] px-5 py-4">
         <label class="block">
-          <span class="mb-1.5 block text-xs font-bold text-app-hint">Новий стиль із поточного CSS колоди</span>
+          <span class="mb-1.5 block text-xs font-medium text-app-hint">Новий стиль із поточного CSS колоди</span>
           <input id="newStyleName" class="field-control" type="text" maxlength="60" placeholder="Наприклад: темний" autocomplete="off">
         </label>
         <div class="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button id="cancelStyleModalButton" class="ghost-button rounded-xl border muted-surface border-app-hint/10 px-4 py-3 text-sm font-bold" type="button">Закрити</button>
-          <button id="createStyleButton" class="primary-button flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-50" type="button">
+          <button id="cancelStyleModalButton" class="ghost-button px-4 py-2.5 text-xs font-semibold" type="button">Закрити</button>
+          <button id="createStyleButton" class="primary-button flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold disabled:opacity-50" type="button">
             <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
             Додати стиль
           </button>
@@ -640,16 +625,16 @@
     </div>
   </div>
 
-  <div id="confirmModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
-    <div class="modal-enter w-full max-w-sm rounded-3xl border surface bg-app-surface p-5 shadow-soft">
-      <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-500/10 text-red-500">
+  <div id="confirmModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-enter w-full max-w-sm rounded-2xl border border-[var(--app-border)] bg-app-bg p-5 shadow-soft">
+      <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
         <i data-lucide="triangle-alert" class="h-5 w-5" aria-hidden="true"></i>
       </div>
-      <h2 id="confirmModalTitle" class="mt-4 text-lg font-extrabold">Підтвердіть дію</h2>
-      <p id="confirmModalText" class="mt-2 text-sm leading-6 text-app-hint"></p>
-      <div class="mt-6 grid grid-cols-2 gap-2">
-        <button id="cancelConfirmButton" class="ghost-button rounded-xl border muted-surface border-app-hint/10 px-4 py-3 text-sm font-bold" type="button">Скасувати</button>
-        <button id="acceptConfirmButton" class="flex items-center justify-center gap-2 rounded-xl bg-red-500 px-4 py-3 text-sm font-bold text-white transition hover:bg-red-600" type="button">
+      <h2 id="confirmModalTitle" class="mt-3.5 font-serif text-lg font-semibold text-app-text">Підтвердіть дію</h2>
+      <p id="confirmModalText" class="mt-1.5 text-sm leading-6 text-app-hint"></p>
+      <div class="mt-5 grid grid-cols-2 gap-2">
+        <button id="cancelConfirmButton" class="ghost-button px-4 py-2.5 text-xs font-semibold" type="button">Скасувати</button>
+        <button id="acceptConfirmButton" class="flex items-center justify-center gap-2 rounded-xl bg-red-500 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-600" type="button">
           <i data-lucide="trash-2" class="h-4 w-4" aria-hidden="true"></i>
           Видалити
         </button>
@@ -657,57 +642,195 @@
     </div>
   </div>
 
-  <div id="previewModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="previewModalTitle">
-    <div class="modal-enter safe-top safe-bottom flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-3xl border surface bg-app-surface shadow-soft">
-      <div class="flex items-start gap-3 p-4 sm:p-5">
-        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-app-link/10 text-app-button">
-          <i data-lucide="eye" class="h-5 w-5" aria-hidden="true"></i>
+  <div id="previewModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="previewModalTitle">
+    <div class="modal-enter safe-top safe-bottom flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--app-border)] bg-app-bg shadow-soft">
+      <div class="flex items-center justify-between gap-3 border-b border-[var(--app-border)] px-5 py-3.5">
+        <div class="flex min-w-0 items-center gap-2 text-sm">
+          <h2 id="previewModalTitle" class="truncate font-serif text-base font-semibold text-app-text">Перегляд карток</h2>
+          <span class="text-app-hint">·</span>
+          <span id="previewPosition" class="shrink-0 font-mono text-xs tabular-nums text-app-hint">Картка 1 з 1</span>
         </div>
-        <div class="min-w-0 flex-1">
-          <h2 id="previewModalTitle" class="truncate text-lg font-extrabold">Перегляд карток</h2>
-          <p class="mt-1 text-sm leading-5 text-app-hint">Так картка виглядатиме в Anki. Натисніть, щоб перевернути.</p>
-        </div>
-        <button id="closePreviewButton" class="icon-button -mr-2 -mt-2" type="button" aria-label="Закрити">
-          <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+        <button id="closePreviewButton" class="icon-button h-8 w-8 shrink-0" type="button" aria-label="Закрити">
+          <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
         </button>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto scroll-area px-4 pb-4 sm:px-5">
+      <div class="min-h-0 flex-1 overflow-y-auto scroll-area p-5 sm:p-6">
         <div id="previewCardStage" class="deck-preview-scope" data-flipped="false">
           <div class="deck-preview-card-wrap">
             <div id="previewCardFront" class="card deck-preview-card" role="button" tabindex="0" aria-label="Лицьова сторона картки, натисніть щоб перевернути"></div>
             <div id="previewCardBack" class="card deck-preview-card" role="button" tabindex="0" aria-label="Зворотна сторона картки, натисніть щоб перевернути"></div>
           </div>
         </div>
-        <p id="previewEmptyState" class="hidden px-2 py-10 text-center text-sm text-app-hint">У цій колоді ще немає карток.</p>
+        <p id="previewEmptyState" class="hidden px-2 py-12 text-center text-sm text-app-hint">У цій колоді ще немає карток.</p>
       </div>
 
-      <div class="flex items-center justify-between gap-3 border-t border-app-hint/10 p-4 sm:p-5">
-        <span id="previewPosition" class="text-xs font-bold text-app-hint">Картка 1 з 1</span>
-        <div class="flex items-center gap-2">
-          <button id="previewPrevButton" class="icon-button" type="button" aria-label="Попередня картка">
-            <i data-lucide="chevron-left" class="h-4 w-4" aria-hidden="true"></i>
+      <div class="flex items-center justify-between gap-2 border-t border-[var(--app-border)] px-5 py-3.5">
+        <button id="previewPrevButton" class="ghost-button inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold" type="button" aria-label="Попередня картка">
+          <i data-lucide="chevron-left" class="h-4 w-4" aria-hidden="true"></i>
+          <span>Назад</span>
+        </button>
+        <button id="previewFlipButton" class="primary-button inline-flex items-center justify-center rounded-xl bg-app-button px-5 py-2 text-xs font-semibold text-app-button-text" type="button">Перевернути</button>
+        <button id="previewNextButton" class="ghost-button inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold" type="button" aria-label="Наступна картка">
+          <span>Далі</span>
+          <i data-lucide="chevron-right" class="h-4 w-4" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="accountSettingsModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="accountSettingsTitle">
+    <div class="modal-enter flex max-h-[min(90vh,620px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--app-border-strong)] bg-app-surface shadow-soft">
+      <div class="flex items-center justify-between border-b border-[var(--app-border)] px-5 py-3.5">
+        <h2 id="accountSettingsTitle" class="font-serif text-lg font-semibold text-app-text">Налаштування акаунта</h2>
+        <button id="closeAccountSettingsButton" class="icon-button h-8 w-8" type="button" aria-label="Закрити налаштування">
+          <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <nav class="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--app-border)] p-2 sm:w-48 sm:flex-col sm:border-b-0 sm:border-r sm:p-3" aria-label="Розділи налаштувань">
+          <button class="account-nav-tab is-active flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition" type="button" data-account-tab="profile">
+            <i data-lucide="user" class="h-4 w-4" aria-hidden="true"></i>
+            <span>Профіль</span>
           </button>
-          <button id="previewFlipButton" class="ghost-button rounded-xl border muted-surface border-app-hint/10 px-4 py-2 text-sm font-bold" type="button">Перевернути</button>
-          <button id="previewNextButton" class="icon-button" type="button" aria-label="Наступна картка">
-            <i data-lucide="chevron-right" class="h-4 w-4" aria-hidden="true"></i>
+          <button class="account-nav-tab flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition" type="button" data-account-tab="subscription">
+            <i data-lucide="sparkles" class="h-4 w-4" aria-hidden="true"></i>
+            <span>Підписка</span>
           </button>
+          <button class="account-nav-tab flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition" type="button" data-account-tab="interface">
+            <i data-lucide="sliders-horizontal" class="h-4 w-4" aria-hidden="true"></i>
+            <span>Інтерфейс</span>
+          </button>
+          <button class="account-nav-tab flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition" type="button" data-account-tab="data">
+            <i data-lucide="database" class="h-4 w-4" aria-hidden="true"></i>
+            <span>Дані та експорт</span>
+          </button>
+        </nav>
+
+        <div class="scroll-area min-h-0 flex-1 overflow-y-auto p-5">
+          <section data-account-pane="profile" class="space-y-4">
+            <div class="flex items-center gap-3.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-4">
+              <div id="accountProfileAvatar" class="ai-gradient flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white">—</div>
+              <div class="min-w-0 flex-1">
+                <p id="accountProfileEmail" class="truncate text-sm font-semibold text-app-text">Не авторизовано</p>
+                <p id="sidebarUserStatus" class="mt-0.5 truncate text-xs text-app-hint">Вхід не виконано</p>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-[var(--app-border)] p-4">
+              <p class="text-xs font-semibold text-app-hint">Синхронізація</p>
+              <div class="mt-2 flex items-center gap-2 text-xs font-medium text-app-text">
+                <span id="storageStatusDot" class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                <span id="storageStatusText">Дані збережено локально</span>
+              </div>
+            </div>
+
+            <div class="pt-2">
+              <button id="logoutButton" class="ghost-button flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-red-400 hover:border-red-500/30 hover:bg-red-500/10" type="button">
+                <i data-lucide="log-out" class="h-4 w-4" aria-hidden="true"></i>
+                Вийти з акаунта
+              </button>
+            </div>
+          </section>
+
+          <section data-account-pane="subscription" class="hidden space-y-4">
+            <div class="rounded-2xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold text-app-hint">Поточний тариф</p>
+                  <p class="mt-0.5 text-base font-bold text-app-text">Free</p>
+                </div>
+                <span class="rounded-full border border-[var(--app-border-strong)] px-2.5 py-0.5 text-[11px] font-semibold text-app-text">Активний</span>
+              </div>
+              <div class="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--app-border)] pt-3 text-xs">
+                <div>
+                  <span class="text-app-hint">Колоди: </span>
+                  <strong id="accountSubDeckCount" class="font-mono tabular-nums text-app-text">0</strong>
+                </div>
+                <div>
+                  <span class="text-app-hint">Картки: </span>
+                  <strong id="accountSubCardCount" class="font-mono tabular-nums text-app-text">0</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="rounded-2xl border border-[var(--app-border)] p-4">
+                <p class="text-sm font-bold text-app-text">Free</p>
+                <p class="mt-1 text-xs text-app-hint">Для щоденного навчання</p>
+                <ul class="mt-3 space-y-1.5 text-xs text-app-hint">
+                  <li>• Необмежена кількість колод і карток</li>
+                  <li>• Експорт у .apkg</li>
+                  <li>• Базовий ланцюжок моделей Gemini</li>
+                </ul>
+              </div>
+              <div class="rounded-2xl border border-[var(--app-border-strong)] bg-[var(--app-input-bg)] p-4">
+                <div class="flex items-center justify-between">
+                  <p class="text-sm font-bold text-app-text">Pro</p>
+                  <span class="rounded-full bg-app-link/15 px-2 py-0.5 text-[10px] font-semibold text-app-link">Скоро</span>
+                </div>
+                <p class="mt-1 text-xs text-app-hint">Для інтенсивної підготовки</p>
+                <ul class="mt-3 space-y-1.5 text-xs text-app-hint">
+                  <li>• Пріоритетні моделі та більші контексти</li>
+                  <li>• Пакетний імпорт великих PDF</li>
+                  <li>• Розширена аналітика повторень</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <section data-account-pane="interface" class="hidden space-y-4">
+            <div class="rounded-2xl border border-[var(--app-border)] p-4">
+              <p class="text-xs font-semibold text-app-hint">Тема оформлення</p>
+              <div class="mt-2.5 grid grid-cols-2 gap-2">
+                <button id="accountThemeDarkButton" class="ghost-button flex items-center justify-center gap-2 py-2.5 text-xs font-semibold" type="button" data-set-theme="dark">
+                  <i data-lucide="moon" class="h-4 w-4" aria-hidden="true"></i>
+                  Темна
+                </button>
+                <button id="accountThemeLightButton" class="ghost-button flex items-center justify-center gap-2 py-2.5 text-xs font-semibold" type="button" data-set-theme="light">
+                  <i data-lucide="sun" class="h-4 w-4" aria-hidden="true"></i>
+                  Світла
+                </button>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-[var(--app-border)] p-4">
+              <p class="text-xs font-semibold text-app-hint">Стиль карток за замовчуванням</p>
+              <p id="accountDefaultStyleText" class="mt-1 text-sm font-medium text-app-text">Авто — стиль підбере Gemini</p>
+              <button id="accountOpenStylePickerButton" class="ghost-button mt-3 px-3 py-1.5 text-xs font-semibold" type="button">
+                Змінити стиль у бібліотеці
+              </button>
+            </div>
+          </section>
+
+          <section data-account-pane="data" class="hidden space-y-4">
+            <div class="rounded-2xl border border-[var(--app-border)] bg-[var(--app-input-bg)] p-4">
+              <p class="text-xs font-semibold text-app-hint">Зведення по бібліотеці</p>
+              <p id="accountDataSummary" class="mt-1 text-sm font-semibold text-app-text">0 карток у 0 колодах</p>
+              <p class="mt-1 text-xs text-app-hint">Експорт окремих колод у формат .apkg доступний безпосередньо в дереві колод або у вікні колоди.</p>
+            </div>
+            <button id="accountOpenStylesButton" class="ghost-button flex items-center gap-2 px-4 py-2 text-xs font-semibold" type="button">
+              <i data-lucide="palette" class="h-4 w-4 text-app-link" aria-hidden="true"></i>
+              Відкрити бібліотеку стилів
+            </button>
+          </section>
         </div>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast fixed left-1/2 top-4 z-[100] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-2xl border surface bg-app-surface px-4 py-3 text-sm font-semibold shadow-soft" role="status" aria-live="polite">
+  <div id="toast" class="toast fixed bottom-6 right-6 z-[100] flex max-w-[calc(100vw-3rem)] items-center gap-2 rounded-xl border border-[var(--app-border)] bg-app-bg px-4 py-2.5 text-xs font-semibold text-app-text shadow-soft" role="status" aria-live="polite">
     <i id="toastIcon" data-lucide="check-circle-2" class="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true"></i>
     <span id="toastText"></span>
   </div>
 
-<script src="js/runtime.js?v=20261127b"></script>
-<script src="js/auth.js?v=20261127b"></script>
-<script src="js/model.js?v=20261127b"></script>
-<script src="js/decks.js?v=20261127b"></script>
-  <script src="js/chat.js?v=20261127b"></script>
-  <script src="js/app.js?v=20261127b"></script>
+<script src="js/runtime.js?v=20261202d"></script>
+<script src="js/auth.js?v=20261202d"></script>
+<script src="js/model.js?v=20261202d"></script>
+<script src="js/decks.js?v=20261202d"></script>
+  <script src="js/chat.js?v=20261202d"></script>
+  <script src="js/app.js?v=20261202d"></script>
 </body>
 </html>
 

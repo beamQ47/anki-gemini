@@ -12,17 +12,18 @@
 import asyncio
 import io
 import sys
-import time
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
 
 from dotenv import load_dotenv
+
 load_dotenv(r"E:\learning\projects\anki-telegram-bot\.env")
 
-import auth
-from auth import AuthError, current_user_id, supabase_url, _extract_bearer, clear_cache
 from fastapi import HTTPException
+
+import auth
+from auth import AuthError, _extract_bearer, clear_cache, current_user_id, supabase_url
 
 ok = fail = 0
 

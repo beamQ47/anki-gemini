@@ -33,8 +33,10 @@ ROOT = r"E:\learning\projects\anki-telegram-bot"
 os.chdir(ROOT)
 sys.path.insert(0, ROOT)
 
-import main  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+
+import main  # noqa: E402
+from api.schemas import CardsReplaceRequest, NoteSaveRequest  # noqa: E402
 
 ok = fail = 0
 
@@ -163,13 +165,17 @@ for fn in ["collectSubtreeIds", "isSubtreeExportIdentityReady",
 # Node має бачити ті самі функції — інакше тести зелені, а браузер
 # зламаний (саме та розрив була причиною).
 import subprocess  # noqa: E402
+
 node_check = subprocess.run(
     ["node", "-e",
-     "const m=require('./js/model.js');"
+     "import('node:fs').then(fs=>import('node:vm').then(vm=>{"
+     "const m={exports:{}};"
+     "vm.runInNewContext(fs.readFileSync('./js/model.js','utf8'),{module:m,exports:m.exports,console});"
      "const need=['collectSubtreeIds','isSubtreeExportIdentityReady',"
      "'buildSubtreeExportNodes','buildExportPayload'];"
-     "const bad=need.filter(k=>typeof m[k]!=='function');"
-     "process.exit(bad.length?1:0)"],
+     "const bad=need.filter(k=>typeof m.exports[k]!=='function');"
+     "process.exit(bad.length?1:0);"
+     "}))"],
     cwd=ROOT, capture_output=True, text=True)
 check("node бачить ті самі функції", node_check.returncode, 0)
 if node_check.returncode:
@@ -200,7 +206,7 @@ with TestClient(main.app) as c:
 
 print()
 print("     схема запиту")
-note_model = main.NoteSaveRequest
+note_model = NoteSaveRequest
 check("deck_id у моделі запиту", "deck_id" in note_model.model_fields, True)
 check("cards у моделі запиту", "cards" in note_model.model_fields, True)
 parsed = note_model(deck_id=U, cards=[{"id": C1, "values": {"Front": "a"}}])
@@ -213,7 +219,7 @@ check("старий запит без deck_id ще валідний", parsed_old
 
 # А нова картка без deck_id має дати зрозумілу помилку, а не 404
 # «картку не знайдено» — інакше той самий баг повернеться.
-empty = main.CardsReplaceRequest(cards=[])
+empty = CardsReplaceRequest(cards=[])
 check("запит без карток відхиляється", len(empty.cards), 0)
 
 print()
@@ -262,12 +268,16 @@ with TestClient(main.app) as c:
         "cards": [{"id": C1, "values": {"A": "a", "B": "b"}}]})
     check("/api/export-deck без токена — 401", r.status_code, 401)
 
+decks_route_src = read("api/routes/decks.py")
+prompt_src = read("prompts/system_prompt.txt")
+css_svc_src = read("services/css.py")
+
 print()
 print("     тимчасовий .apkg не має колоди в імені файлу")
-check_that("ім'я файлу унікальне", "uuid4().hex" in main_src)
+check_that("ім'я файлу унікальне", "uuid4().hex" in decks_route_src)
 check_that("назва колоди лишилась лише в filename",
-           'filename=f"{safe_title}.apkg"' in main_src)
-check_that("тимчасовий файл прибирається", "BackgroundTask" in main_src)
+           'filename=f"{safe_title}.apkg"' in decks_route_src)
+check_that("тимчасовий файл прибирається", "BackgroundTask" in decks_route_src)
 
 print()
 print("     файли для безкоштовного хостингу")
@@ -306,12 +316,12 @@ check_that("стиль для широких формул", "mjx-container" in r
 
 # Промпт: без правила модель пише x^2 і в Anki користувач отримує
 # зламаний текст замість формули.
-check_that("у промпті є правило про LaTeX", "ФОРМУЛИ" in main_src)
-check_that("у промпті названо роздільник \\(", "\\\\( ... \\\\)" in main_src)
-check_that("у промпті названо блоковий роздільник \\\\[", "\\\\[ ... \\\\]" in main_src)
-check_that("у промпті заборонено $...$ (Anki його не розуміє)", "$...$" in main_src)
-check_that("пояснено подвоєння слешів у JSON", "\\\\\\\\(x^2" in main_src)
-check_that("CSS моделі має правило для MathJax", "mjx-container" in main_src)
+check_that("у промпті є правило про LaTeX", "ФОРМУЛИ" in prompt_src)
+check_that("у промпті названо роздільник \\(", "\\\\( ... \\\\)" in prompt_src)
+check_that("у промпті названо блоковий роздільник \\\\[", "\\\\[ ... \\\\]" in prompt_src)
+check_that("у промпті заборонено $...$ (Anki його не розуміє)", "$...$" in prompt_src)
+check_that("пояснено подвоєння слешів у JSON", "\\\\\\\\(x^2" in prompt_src)
+check_that("CSS моделі має правило для MathJax", "mjx-container" in css_svc_src)
 
 # Модель частину формул все одно пише без роздільників («S = \pi r^2»).
 # Промптом це не лікується, тож має бути страховка в коді — і не в одному
@@ -334,8 +344,8 @@ print("     стиль колоди і очищення карток")
 decks_js = read("js/decks.js")
 app_js = read("js/app.js")
 style_css = read("css/style.css")
-check_that("у шаблоні є data-field", "_field_attributes(" in main_src)
-check_that("назву поля екрануємо з кавичками", "quote=True" in main_src)
+check_that("у шаблоні є data-field", "_field_attributes(" in css_svc_src)
+check_that("назву поля екрануємо з кавичками", "quote=True" in css_svc_src)
 check_that("прев'ю дзеркалить гачки", 'data-field="${escapeHtml(name)}"' in decks_js)
 check_that("прев'ю дзеркалить і клас", 'anki-field-${index + 2}' in decks_js)
 check_that("секція стилю колоди в розмітці", 'id="deckStylePanel"' in html)

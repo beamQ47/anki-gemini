@@ -20,7 +20,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from main import BASE_CARD_CSS, FIELD_STYLES_CSS
+from services.css import BASE_CARD_CSS, FIELD_STYLES_CSS
 
 ok = fail = 0
 

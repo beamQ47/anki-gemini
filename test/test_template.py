@@ -1,8 +1,17 @@
-import sys, io, zipfile, json, sqlite3, tempfile, os
+import io
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import zipfile
+
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
 import genanki
-from main import build_anki_deck, build_card_templates, merge_css, FIELD_STYLES_CSS
+
+from services.anki_export import build_anki_deck
+from services.css import build_card_templates, merge_css, normalize_card_css
 
 ok = fail = 0
 def check(label, got, want):
@@ -34,7 +43,8 @@ check_that("пропущені поля імені не потрапляють �
            all(f"{{{{{f}}}}}" in t["afmt"] for f in FIELDS[1:]))
 
 print("\nімена полів з HTML не ламають розмітку")
-from main import sanitize_field_names
+from anki_ids import sanitize_field_names
+
 clean = sanitize_field_names(["Питання", '<script>x</script>', "{{Підміна}}", 'A"B'])
 check("небезпечні символи вирізано", clean, ["Питання", "scriptx/script", "Підміна", "AB"])
 danger = build_card_templates(clean)[0]
@@ -63,6 +73,10 @@ check_that("базові стилі є", ".anki-question" in merged)
 check_that("CSS користувача перекриває дефолти",
            merged.index(".anki-field-name") < merged.index("color: red"))
 check_that("порожній CSS не ламає", bool(merge_css("").strip()))
+check_that("порожній CSS зберігає комфортну ширину 40em на #qa", "max-width: 40em" in merge_css(""))
+check_that("кастомний CSS не отримує max-width: 40em на .card", "max-width: 40em" not in merged)
+check_that("layout-гард центрує #qa > * після CSS користувача",
+           "#qa > :not(style):not(script)" in merged and merged.index("color: red") < merged.index("#qa > :not(style):not(script)"))
 merged_import = merge_css("@import url('font.css');\n.card { color: red; }")
 check_that("@import перенесено на початок", merged_import.startswith("@import"))
 
@@ -96,6 +110,17 @@ filler_deck = build_anki_deck("Тест", ["Питання", "Відповідь
 note_fields = filler_deck.notes[0].fields
 check("філер у Пояснення замінено на порожній рядок", note_fields[2], "")
 check("філер у Позначення замінено на порожній рядок", note_fields[3], "")
+
+print("\nbuild_card_templates([]) та normalize_card_css у позиції селектора")
+empty_tpls = build_card_templates([])
+check("порожній список полів не падає", len(empty_tpls), 1)
+check_that("дефолтні поля підставляються", "{{Питання}}" in empty_tpls[0]["qfmt"])
+
+norm_css = normalize_card_css('card { content: "card"; background: url(card.png); } @media (max-width: 600px) { question { color: red; } }')
+check_that("селектор card став .card", norm_css.startswith(".card {"))
+check_that('рядок "card" не змінено', 'content: "card"' in norm_css)
+check_that("url(card.png) не змінено", "url(card.png)" in norm_css)
+check_that("селектор question у @media став .anki-question", ".anki-question { color: red; }" in norm_css)
 
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

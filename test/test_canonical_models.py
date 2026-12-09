@@ -20,8 +20,10 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
 
 import genanki
-from anki_ids import canonical_model_id, canonical_model_name, deck_anki_id
-from main import DeckExportRequest, build_anki_deck, build_subtree_package
+
+from anki_ids import canonical_model_id, deck_anki_id
+from api.schemas import DeckExportRequest
+from services.anki_export import build_anki_deck, build_subtree_package
 
 ok = fail = 0
 
@@ -138,7 +140,7 @@ check("картка Лекції 2 у Лекції 2", cards_did[C2], deck_anki_
 check("картка Лекції 3 у Лекції 3", cards_did[C3], deck_anki_id(L3))
 
 check("усі 3 лекції ділять РІВНО 1 спільну модель у пакеті", len(models), 1)
-expected_model_name = "AnkiBot - Неон [3 полів]"
+expected_model_name = "Anki AI Workspace - Неон [3 полів]"
 check("модель має інформативну назву", list(models.values())[0], expected_model_name)
 
 print("\n2. Різні схеми полів отримують різні канонічні моделі")

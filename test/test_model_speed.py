@@ -18,8 +18,12 @@ ROOT = r"E:\learning\projects\anki-telegram-bot"
 os.chdir(ROOT)
 sys.path.insert(0, ROOT)
 
-import main  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+
+import api.dependencies as auth_deps  # noqa: E402
+import main  # noqa: E402
+import services.gemini as gemini_svc  # noqa: E402
+from services.process_monitor import get_monitor  # noqa: E402
 
 ok = fail = 0
 
@@ -45,24 +49,30 @@ def check_that(label, cond, detail=""):
 
 
 print("Перевірка порядку моделей за швидкістю (спадання швидкодії)")
-check("перша модель у ланцюжку — gemini-flash-lite-latest", main.MODEL_CHAIN[0], "gemini-flash-lite-latest")
-check("друга модель у ланцюжку — gemini-3.5-flash-lite", main.MODEL_CHAIN[1], "gemini-3.5-flash-lite")
-check("третя модель у ланцюжку — gemini-3.1-flash-lite", main.MODEL_CHAIN[2], "gemini-3.1-flash-lite")
+check("перша модель у ланцюжку — gemini-3.1-flash-lite", gemini_svc.MODEL_CHAIN[0], "gemini-3.1-flash-lite")
+check("друга модель у ланцюжку — gemini-3.5-flash-lite", gemini_svc.MODEL_CHAIN[1], "gemini-3.5-flash-lite")
+check("третя модель у ланцюжку — gemini-3-flash-preview", gemini_svc.MODEL_CHAIN[2], "gemini-3-flash-preview")
 check_that("lite-моделі передують важким моделям",
-           main.MODEL_CHAIN.index("gemini-flash-lite-latest") < main.MODEL_CHAIN.index("gemini-3.8-flash"))
-check_that("gemini-4-hydrogen у кінці як fallback",
-           main.MODEL_CHAIN.index("gemini-4-hydrogen") > main.MODEL_CHAIN.index("gemini-3.1-flash-lite"))
+           gemini_svc.MODEL_CHAIN.index("gemini-3.1-flash-lite") < gemini_svc.MODEL_CHAIN.index("gemini-3.8-flash"))
+check_that("gemini-4-hydrogen після швидких lite-моделей",
+           gemini_svc.MODEL_CHAIN.index("gemini-4-hydrogen") > gemini_svc.MODEL_CHAIN.index("gemini-3.5-flash-lite"))
+check_that("gemma-4 у кінці як резерв",
+           gemini_svc.MODEL_CHAIN[-2:] == ["gemma-4-26b-a4b-it", "gemma-4-31b-it"])
 
 print("\nПеревірка ендпоїнта статусу процесів та затримки")
-with TestClient(main.app) as client:
-    res = client.get("/api/system/process-status")
-    check("код відповіді 200", res.status_code, 200)
-    data = res.json()
-    check_that("присутній active_model", "active_model" in data, str(data))
-    check_that("присутній model_chain", isinstance(data.get("model_chain"), list), str(data))
-    check_that("перша модель у статусі збігається з найшвидшою", data["model_chain"][0] == "gemini-flash-lite-latest")
-    check_that("присутнє поле last_latency_ms", "last_latency_ms" in data)
-    check_that("присутнє поле is_generating", "is_generating" in data)
+main.app.dependency_overrides[auth_deps.current_user_id] = lambda: "00000000-0000-4000-8000-000000000001"
+try:
+    with TestClient(main.app) as client:
+        res = client.get("/api/system/process-status")
+        check("код відповіді 200", res.status_code, 200)
+        data = res.json()
+        check_that("присутній active_model", "active_model" in data, str(data))
+        check_that("присутній model_chain", isinstance(data.get("model_chain"), list), str(data))
+        check_that("перша модель у статусі збігається з найшвидшою", data["model_chain"][0] == "gemini-3.1-flash-lite")
+        check_that("присутнє поле last_latency_ms", "last_latency_ms" in data)
+        check_that("присутнє поле is_generating", "is_generating" in data)
+finally:
+    main.app.dependency_overrides.pop(auth_deps.current_user_id, None)
 
 print("\nІмітація швидкої відповіді та фіксація затримки")
 class FakeSpeedModel:
@@ -74,21 +84,21 @@ class FakeSpeedClient:
     class aio:
         models = FakeSpeedModel()
 
-orig_client = main.client
+orig_client = gemini_svc.client
 try:
-    main.client = FakeSpeedClient()
-    main.MODEL_CHAIN = ["gemini-flash-lite-latest"]
+    gemini_svc.client = FakeSpeedClient()
+    gemini_svc.MODEL_CHAIN = ["gemini-3.1-flash-lite"]
     t0 = time.time()
-    reply = asyncio.run(main.ask_ai("питання", [], None, None))
+    reply = asyncio.run(gemini_svc.ask_ai("питання", [], None, None, user_id="u-speed"))
     elapsed = round((time.time() - t0) * 1000)
     check_that("отримано відповідь", "cards" in reply)
-    check_that("затримка зафіксована у моніторі", main._process_monitor["last_latency_ms"] >= 40)
-    check("остання успішна модель", main._process_monitor["last_model"], "gemini-flash-lite-latest")
+    check_that("затримка зафіксована у моніторі", get_monitor().last_latency_ms >= 40)
+    check("остання успішна модель", get_monitor().last_model, "gemini-3.1-flash-lite")
 finally:
-    main.client = orig_client
-    main.MODEL_CHAIN = [
+    gemini_svc.client = orig_client
+    gemini_svc.MODEL_CHAIN = [
         name.strip()
-        for name in os.getenv("GEMINI_MODEL_CHAIN", main.DEFAULT_MODEL_CHAIN).split(",")
+        for name in os.getenv("GEMINI_MODEL_CHAIN", gemini_svc.DEFAULT_MODEL_CHAIN).split(",")
         if name.strip()
     ]
 

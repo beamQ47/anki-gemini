@@ -1,7 +1,10 @@
-import sys, io, json
+import io
+import json
+import sys
+
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
-from main import normalize_cards_for_frontend as norm
+from services.json_repair import normalize_cards_for_frontend as norm
 
 ok = fail = 0
 def check(label, got, want):
@@ -69,7 +72,7 @@ check("філери та тире в додаткових полях стают�
     {"Код": "201", "Назва": "Created", "Приклад": ""},
 ])
 
-from main import parse_reply
+from services.json_repair import parse_reply
 
 print("\nparse_reply (відновлення невалідного JSON від Gemini)")
 broken_gemini = r'''
@@ -100,6 +103,20 @@ broken_gemini = r'''
 parsed = parse_reply(broken_gemini)
 check("невалідний JSON з LaTeX та переносами відновлено", bool(parsed and len(parsed.get("cards", [])) == 2), True)
 check("перша картка містить формулу", "\\vec{a}" in (parsed["cards"][0]["fields"].get("Формула") or ""), True)
+
+print("\njson_repair: переноси рядків vs LaTeX та хімічні символи")
+from services.json_repair import repair_json
+
+repaired_nl = json.loads(repair_json(r'{"deck_name":"T","cards":[{"fields":{"Питання":"Line1\nWord","Відповідь":"\\frac{1}{2} + \\nabla f"}}]}'))
+check("звичайний перенос \\nWord не ламається", repaired_nl["cards"][0]["fields"]["Питання"], "Line1\nWord")
+
+repaired_latex = json.loads(repair_json('{"deck_name":"T","cards":[{"fields":{"Питання":"Q","Відповідь":"\\frac{1}{2} + \\nabla f"}}]}'))
+check("LaTeX \\frac та \\nabla все ще екрануються", "\\frac{1}{2}" in repaired_latex["cards"][0]["fields"]["Відповідь"] and "\\nabla" in repaired_latex["cards"][0]["fields"]["Відповідь"], True)
+
+check("символ Na не стирається як філер", norm({
+    "model": {"fields": ["Елемент", "Символ", "Примітка"]},
+    "cards": [{"fields": {"Елемент": "Натрій", "Символ": "Na", "Примітка": "None"}}],
+}), [{"Елемент": "Натрій", "Символ": "Na", "Примітка": "None"}])
 
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

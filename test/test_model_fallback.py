@@ -20,8 +20,12 @@ ROOT = r"E:\learning\projects\anki-telegram-bot"
 os.chdir(ROOT)
 sys.path.insert(0, ROOT)
 
-import main  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+
+import main  # noqa: E402
+import api.dependencies as auth_deps  # noqa: E402
+import api.routes.chat as chat_route  # noqa: E402
+import services.gemini as gemini_svc  # noqa: E402
 
 ok = fail = 0
 
@@ -77,30 +81,33 @@ def patch(scripts):
     class Aio:
         models = Models()
 
-    main.client = type("C", (), {"aio": Aio()})()
+    gemini_svc.client = type("C", (), {"aio": Aio()})()
     return calls
 
 
 async def run(scripts, chain=None, attempts=None):
+    from services.model_catalog import clear_cooldowns
+    clear_cooldowns()
     calls = patch(scripts)
-    saved = main.MODEL_CHAIN, main.ATTEMPTS_PER_MODEL
+    saved = gemini_svc.MODEL_CHAIN, gemini_svc.ATTEMPTS_PER_MODEL
     if chain is not None:
-        main.MODEL_CHAIN = chain
+        gemini_svc.MODEL_CHAIN = chain
     if attempts is not None:
-        main.ATTEMPTS_PER_MODEL = attempts
+        gemini_svc.ATTEMPTS_PER_MODEL = attempts
     try:
-        return await main.ask_ai("питання", [], None, None), calls
+        return await gemini_svc.ask_ai("питання", [], None, None), calls
     finally:
-        main.MODEL_CHAIN, main.ATTEMPTS_PER_MODEL = saved
-        main.client = None
+        gemini_svc.MODEL_CHAIN, gemini_svc.ATTEMPTS_PER_MODEL = saved
+        gemini_svc.client = None
+        clear_cooldowns()
 
 
 print("Ланцюжок за замовчуванням")
-check("це список моделей", isinstance(main.MODEL_CHAIN, list), True)
-check("не порожній", len(main.MODEL_CHAIN) > 0, True)
-check("усі моделі названі рядками", all(isinstance(m, str) and m for m in main.MODEL_CHAIN), True)
-check("перша модель — найшвидша", main.MODEL_CHAIN[0], "gemini-flash-lite-latest")
-check("є модель, що бачить фото", "gemini-3.1-flash-lite" in main.MODEL_CHAIN, True)
+check("це список моделей", isinstance(gemini_svc.MODEL_CHAIN, list), True)
+check("не порожній", len(gemini_svc.MODEL_CHAIN) > 0, True)
+check("усі моделі названі рядками", all(isinstance(m, str) and m for m in gemini_svc.MODEL_CHAIN), True)
+check("перша модель — флагман Smart Tier", gemini_svc.MODEL_CHAIN[0], "gemini-4-hydrogen")
+check("є модель, що бачить фото", "gemini-3.1-flash-lite" in gemini_svc.MODEL_CHAIN, True)
 
 print("\nПерша модель відповіла — ланцюжок не витрачається далі")
 reply, calls = asyncio.run(run({"a": "відповідь", "b": "не треба"}, chain=["a", "b"]))
@@ -160,26 +167,32 @@ for code in (400, 401, 404):
         chain=["a", "b"], attempts=3,
     ))
     check_that(f"{code} зупиняє ланцюжок одразу", calls == ["a"], str(calls))
-    check_that(f"{code} показано користувачу", f"Помилка Gemini API" in reply, reply)
+    check_that(f"{code} показано користувачу", "Помилка Gemini API" in reply, reply)
 
 print("\nМодель без ключа — зрозуміла підказка")
-main.client = None
-reply = asyncio.run(main.ask_ai("питання", [], None, None))
+gemini_svc.client = None
+_saved_keys = {k: os.environ.pop(k, None) for k in ("GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY")}
+try:
+    reply = asyncio.run(gemini_svc.ask_ai("питання", [], None, None))
+finally:
+    for _k, _v in _saved_keys.items():
+        if _v is not None:
+            os.environ[_k] = _v
 check_that("згадано GEMINI_API_KEY", "GEMINI_API_KEY" in reply, reply)
 
 print("\nФайли, які модель уміє читати")
-check("png", main.resolve_mime_type(type("D", (), {"content_type": "image/png", "filename": "a.png"})()), "image/png")
-check("jpeg", main.resolve_mime_type(type("D", (), {"content_type": "image/jpeg", "filename": "a.jpg"})()), "image/jpeg")
-check("txt", main.resolve_mime_type(type("D", (), {"content_type": "text/plain", "filename": "a.txt"})()), "text/plain")
-check("pdf", main.resolve_mime_type(type("D", (), {"content_type": "application/pdf", "filename": "a.pdf"})()), "application/pdf")
-check_that("docx відхилено", main.resolve_mime_type(
+check("png", gemini_svc.resolve_mime_type(type("D", (), {"content_type": "image/png", "filename": "a.png"})()), "image/png")
+check("jpeg", gemini_svc.resolve_mime_type(type("D", (), {"content_type": "image/jpeg", "filename": "a.jpg"})()), "image/jpeg")
+check("txt", gemini_svc.resolve_mime_type(type("D", (), {"content_type": "text/plain", "filename": "a.txt"})()), "text/plain")
+check("pdf", gemini_svc.resolve_mime_type(type("D", (), {"content_type": "application/pdf", "filename": "a.pdf"})()), "application/pdf")
+check_that("docx відхилено", gemini_svc.resolve_mime_type(
     type("D", (), {"content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                    "filename": "a.docx"})()) is None, "docx має падати")
 check_that("загальний octet-stream + розширення = розширення",
-           main.resolve_mime_type(type("D", (), {"content_type": "application/octet-stream",
+           gemini_svc.resolve_mime_type(type("D", (), {"content_type": "application/octet-stream",
                                                  "filename": "a.png"})()) == "image/png", "")
 check_that("невідомий тип без розширення відхилено",
-           main.resolve_mime_type(type("D", (), {"content_type": "", "filename": "noext"})()) is None, "")
+           gemini_svc.resolve_mime_type(type("D", (), {"content_type": "", "filename": "noext"})()) is None, "")
 
 print("\nЕндпоінт відсікає те, що модель не прочитає")
 
@@ -196,10 +209,10 @@ async def fake_ai(prompt_text, history_list, file_bytes, mime_type, **kwargs):
     return "ok"
 
 
-main.ask_ai = fake_ai
+chat_route.ask_ai = fake_ai
 # Ендпоїнт закритий токеном (див. main.py): перевірка тут не про авторизацію,
 # тож підміняємо залежність, а не пишемо Bearer у кожен виклик.
-main.app.dependency_overrides[main.current_user_id] = lambda: "11111111-1111-4111-8111-111111111111"
+main.app.dependency_overrides[auth_deps.current_user_id] = lambda: "11111111-1111-4111-8111-111111111111"
 with TestClient(main.app) as client:
     r = client.post("/api/chat", data=FORM, files=upload("a.docx", "application/msword", b"x"))
     check("docx — 400", r.status_code, 400)
@@ -208,10 +221,10 @@ with TestClient(main.app) as client:
     r = client.post("/api/chat", data=FORM, files=upload("a.png", "image/png", b"\x89PNG fake"))
     check("png — 200", r.status_code, 200)
 
-    r = client.post("/api/chat", data=FORM, files=upload("a.txt", "text/plain", "лекція".encode("utf-8")))
+    r = client.post("/api/chat", data=FORM, files=upload("a.txt", "text/plain", "лекція".encode()))
     check("txt — 200", r.status_code, 200)
 
-    big = b"0" * (main.MAX_UPLOAD_BYTES + 10)
+    big = b"0" * (gemini_svc.MAX_UPLOAD_BYTES + 10)
     r = client.post("/api/chat", data=FORM, files=upload("a.pdf", "application/pdf", big))
     check("завеликий файл — 413", r.status_code, 413)
     check_that("згадано ліміт у мегабайтах", "МБ" in r.json()["detail"], r.text)

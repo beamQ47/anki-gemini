@@ -171,7 +171,7 @@ const cardHtml = sandbox.renderCards({
   fieldNames: ['Код', 'Назва', 'Приклад', 'Джерело', 'Нотатка'],
   cards: [{ values: { Код: '200', Назва: 'OK', Приклад: 'HTTP 200', Джерело: 'RFC 9110', Нотатка: 'успіх' } }]
 });
-checkThat('лише 1 flip-card', (cardHtml.match(/class="flip-card"/g) || []).length === 1);
+checkThat('лише 1 flip-card', (cardHtml.match(/class="flip-card(?:\s+[^"]*)?"/g) || []).length === 1);
 checkThat('на лицьовій стороні лише перше поле',
   /front[\s\S]*?200[\s\S]*?back/.test(cardHtml) && !/front[\s\S]*?RFC/.test(cardHtml.split('flip-face back')[0]));
 checkThat('на зворотному 4 поля',
@@ -211,10 +211,10 @@ const many = sandbox.renderCards({
   fieldNames: ['Питання', 'Відповідь'],
   cards: Array.from({ length: 10 }, (_, i) => ({ values: { Питання: `П${i + 1}`, Відповідь: `В${i + 1}` } }))
 });
-checkThat('всього 10 flip-card', (many.match(/class="flip-card"/g) || []).length === 10);
+checkThat('всього 10 flip-card', (many.match(/class="flip-card(?:\s+[^"]*)?"/g) || []).length === 10);
 checkThat('наявний контейнер додаткових карток', many.includes('extra-cards-container'));
 checkThat('наявна кнопка розгортання', many.includes('data-action="toggle-extra-cards"'));
-checkThat('кнопка вказує точну кількість додаткових', many.includes('Показати ще 4 карток (всього 10)'));
+checkThat('кнопка вказує точну кількість додаткових', many.includes('Показати ще 4 карток'));
 
 /*
  * Регресія: align-items:center на скрол-контейнері змушує Flexbox
@@ -245,11 +245,11 @@ const flipFaceRule = (css.match(/\.flip-face\s*\{[^}]*\}/) || [''])[0];
 checkThat('flip-face: обмежена висота, не екран',
   /max-height:\s*220px/.test(flipFaceRule) && /min-height:\s*85px/.test(flipFaceRule),
   `отримано: ${flipFaceRule.replace(/\s+/g, ' ')}`);
-checkThat('flip-face: щільніші поля', /padding:\s*0\.65rem\s+0\.75rem/.test(flipFaceRule),
+checkThat('flip-face: чисті відступи', /padding:\s*1\.25rem/.test(flipFaceRule),
   `отримано: ${flipFaceRule.replace(/\s+/g, ' ')}`);
-checkThat('лицьова сторона: компактний шрифт',
-  cardHtml.includes('class="card-content text-sm font-extrabold leading-5"'),
-  cardHtml.slice(cardHtml.indexOf('card-content'), cardHtml.indexOf('card-content') + 60));
+checkThat('лицьова сторона: шрифт серіф і контрастний текст',
+  cardHtml.includes('class="card-content font-serif text-[15px] font-medium leading-relaxed text-app-text"'),
+  cardHtml.slice(cardHtml.indexOf('card-content'), cardHtml.indexOf('card-content') + 90));
 checkThat('мобільна мінімальна висота теж зменшена',
   /max-width:\s*640px\)\s*\{[^}]*min-height:\s*85px/.test(css));
 checkThat('захист геометрії від кастомного CSS моделі',

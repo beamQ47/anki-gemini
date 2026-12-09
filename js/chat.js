@@ -88,15 +88,43 @@ const ICON_CONTENT = {
   'message-circle-plus': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 12h8"/><path d="M12 8v8"/>',
   'messages-square': '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4c0-1.1.9-2 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
   'paint-bucket': '<path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/>',
-  palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.563-2.512 5.563-5.563C22 6.5 17.5 2 12 2Z"/>',
+  'palette': '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.563-2.512 5.563-5.563C22 6.5 17.5 2 12 2Z"/>',
   'settings-2': '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
-  'wand-2': '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>'
+  'wand-2': '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>',
+  'panel-left': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  'panel-left-close': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  'arrow-up': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  'message-square': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  'message-square-dashed': '<path d="M10 17H7l-4 4v-7"/><path d="M14 17h1"/><path d="M14 3h1"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 14v1a2 2 0 0 1-2 2"/><path d="M21 9v1"/><path d="M3 9v1"/><path d="M5 3a2 2 0 0 0-2 2"/><path d="M9 3h1"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  'folder-open': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+  'chevrons-down-up': '<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>',
+  'chevrons-up-down': '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+  'log-out': '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  'credit-card': '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  'sliders-horizontal': '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  square: '<rect width="18" height="18" x="3" y="3" rx="2"/>',
+  'check-circle': '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/>',
+  'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  'link-2': '<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/>',
+  lightbulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>'
 };
 
 function refreshIcons(root = document) {
+  if (typeof window !== 'undefined' && window.lucide && typeof window.lucide.createIcons === 'function') {
+    const placeholders = root.querySelectorAll('i[data-lucide]');
+    if (placeholders.length > 0) {
+      window.lucide.createIcons({ root });
+    }
+  }
   root.querySelectorAll('[data-lucide]').forEach(element => {
     const name = element.getAttribute('data-lucide');
     const isSvg = element.tagName.toLowerCase() === 'svg';
+    if (isSvg && !ICON_CONTENT[name] && element.innerHTML.trim()) return;
     const svg = isSvg ? element : document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const className = element.getAttribute('class');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -117,7 +145,7 @@ function refreshIcons(root = document) {
 
 function renderMessages(scrollToEnd = false) {
   elements.messages.innerHTML = appState.messages.length
-    ? appState.messages.map(renderMessage).join('')
+    ? `<div class="mx-auto w-full max-w-[820px]">${appState.messages.map(renderMessage).join('')}</div>`
     : renderEmptyChat();
   refreshIcons(elements.messages);
   typesetMath(elements.messages);
@@ -133,13 +161,10 @@ function renderMessages(scrollToEnd = false) {
 // стрічка має показувати підказку, а не лишатися порожнім прямокутником.
 function renderEmptyChat() {
   return `
-    <div class="mx-auto flex max-w-2xl flex-col items-center gap-3 py-10 text-center">
-      <div class="ai-gradient flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-lg shadow-violet-500/20">
-        <i data-lucide="message-circle-plus" class="h-6 w-6" aria-hidden="true"></i>
-      </div>
-      <p class="text-base font-extrabold">Новий чат</p>
-      <p class="text-sm leading-6 text-app-hint">
-        Опишіть тему або прикріпіть фото дошки. Кожен чат має власну історію, тож матеріали з різних предметів не змішуються.
+    <div class="mx-auto flex h-full w-full max-w-[820px] flex-col items-center justify-center gap-2 py-12 text-center">
+      <h2 class="font-serif text-2xl font-medium tracking-tight text-app-text sm:text-3xl">З чого створимо картки сьогодні?</h2>
+      <p class="max-w-md text-sm leading-6 text-app-hint">
+        Опишіть тему, вставте конспект або прикріпіть фото дошки.
       </p>
     </div>
   `;
@@ -155,29 +180,64 @@ function renderActiveChatTitle() {
 }
 
 function renderChatList() {
-  if (!elements.chatList) return;
-  elements.chatList.innerHTML = appState.chats.map((chat) => {
-    const active = chat.id === appState.activeChatId;
-    const count = chat.messages.length;
-    return `
-      <div class="group flex items-center gap-1 rounded-xl px-1 transition ${active ? 'bg-app-button/10' : 'hover:bg-app-hint/5'}" role="option" aria-selected="${active}" data-chat-id="${escapeHtml(chat.id)}">
-        <button class="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-2 text-left" type="button" data-action="select-chat" data-chat-id="${escapeHtml(chat.id)}">
-          <i data-lucide="${active ? 'message-square' : 'message-square-dashed'}" class="h-4 w-4 shrink-0 ${active ? 'text-app-button' : 'text-app-hint'}" aria-hidden="true"></i>
-          <span class="min-w-0 flex-1">
-            <span class="block truncate text-xs font-bold ${active ? 'text-app-text' : ''}">${escapeHtml(chatDisplayName(chat))}</span>
-            <span class="block truncate text-[10px] text-app-hint">${count} ${pluralizeMessages(count)}</span>
-          </span>
-        </button>
-        <button class="icon-button h-7 w-7 opacity-0 transition group-hover:opacity-100 focus:opacity-100" type="button" data-action="rename-chat" data-chat-id="${escapeHtml(chat.id)}" aria-label="Перейменувати чат" title="Перейменувати">
-          <i data-lucide="pencil" class="h-3.5 w-3.5" aria-hidden="true"></i>
-        </button>
-        <button class="icon-button h-7 w-7 opacity-0 transition group-hover:opacity-100 focus:opacity-100 hover:text-red-500" type="button" data-action="delete-chat" data-chat-id="${escapeHtml(chat.id)}" aria-label="Видалити чат" title="Видалити чат">
-          <i data-lucide="trash-2" class="h-3.5 w-3.5" aria-hidden="true"></i>
-        </button>
-      </div>
-    `;
-  }).join('');
-  refreshIcons(elements.chatList);
+  const chatsCountEl = document.getElementById('sidebarChatsCount');
+  if (chatsCountEl) chatsCountEl.textContent = String(appState.chats.length);
+
+  if (elements.chatList) {
+    elements.chatList.innerHTML = appState.chats.map((chat) => {
+      const active = chat.id === appState.activeChatId;
+      const count = chat.messages.length;
+      return `
+        <div class="group flex items-center gap-1 rounded-xl px-1 transition ${active ? 'bg-app-button/10' : 'hover:bg-app-hint/5'}" role="option" aria-selected="${active}" data-chat-id="${escapeHtml(chat.id)}">
+          <button class="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-2 text-left" type="button" data-action="select-chat" data-chat-id="${escapeHtml(chat.id)}">
+            <i data-lucide="${active ? 'message-square' : 'message-square-dashed'}" class="h-4 w-4 shrink-0 ${active ? 'text-app-button' : 'text-app-hint'}" aria-hidden="true"></i>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-xs font-bold ${active ? 'text-app-text' : ''}">${escapeHtml(chatDisplayName(chat))}</span>
+              <span class="block truncate text-[10px] text-app-hint">${count} ${pluralizeMessages(count)}</span>
+            </span>
+          </button>
+          <button class="icon-button h-7 w-7 opacity-0 transition group-hover:opacity-100 focus:opacity-100" type="button" data-action="rename-chat" data-chat-id="${escapeHtml(chat.id)}" aria-label="Перейменувати чат" title="Перейменувати">
+            <i data-lucide="pencil" class="h-3.5 w-3.5" aria-hidden="true"></i>
+          </button>
+          <button class="icon-button h-7 w-7 opacity-0 transition group-hover:opacity-100 focus:opacity-100 hover:text-red-500" type="button" data-action="delete-chat" data-chat-id="${escapeHtml(chat.id)}" aria-label="Видалити чат" title="Видалити чат">
+            <i data-lucide="trash-2" class="h-3.5 w-3.5" aria-hidden="true"></i>
+          </button>
+        </div>
+      `;
+    }).join('');
+    refreshIcons(elements.chatList);
+  }
+
+  const sidebarChatList = document.getElementById('sidebarChatList');
+  if (sidebarChatList) {
+    const searchInput = document.getElementById('sidebarChatSearch');
+    const query = String(searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+    const filtered = query
+      ? appState.chats.filter(chat => chatDisplayName(chat).toLowerCase().includes(query))
+      : appState.chats;
+
+    sidebarChatList.innerHTML = filtered.length
+      ? filtered.map((chat) => {
+          const active = chat.id === appState.activeChatId;
+          const count = chat.messages.length;
+          return `
+            <div class="group flex items-center gap-1 rounded-xl px-1.5 py-1 transition ${active ? 'bg-app-link/12' : 'hover:bg-[var(--app-input-bg)]'}" role="option" aria-selected="${active}" data-chat-id="${escapeHtml(chat.id)}">
+              <button class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left" type="button" data-action="select-chat" data-chat-id="${escapeHtml(chat.id)}">
+                <i data-lucide="message-square" class="h-3.5 w-3.5 shrink-0 ${active ? 'text-app-link' : 'text-app-hint'}" aria-hidden="true"></i>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-xs ${active ? 'font-semibold text-app-text' : 'font-medium text-app-text/90'}">${escapeHtml(chatDisplayName(chat))}</span>
+                  <span class="block truncate font-mono text-[10px] tabular-nums text-app-hint">${count} ${pluralizeMessages(count)}</span>
+                </span>
+              </button>
+              <button class="deck-row-actions icon-button h-6 w-6 hover:text-red-400" type="button" data-action="delete-chat" data-chat-id="${escapeHtml(chat.id)}" aria-label="Видалити чат" title="Видалити чат">
+                <i data-lucide="trash-2" class="h-3 w-3" aria-hidden="true"></i>
+              </button>
+            </div>
+          `;
+        }).join('')
+      : '<p class="px-2 py-4 text-center text-xs text-app-hint">Чатів не знайдено</p>';
+    refreshIcons(sidebarChatList);
+  }
 }
 
 function pluralizeMessages(count) {
@@ -260,19 +320,17 @@ function renderMessage(message) {
            </button>
          </div>`;
     return `
-      <div class="message-enter mb-5 flex items-start gap-3" data-message-id="${escapeHtml(message.id)}">
-        ${renderAssistantAvatar()}
-        <div class="min-w-0 max-w-3xl flex-1 rounded-3xl rounded-tl-md border surface bg-app-surface p-4 shadow-sm">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs font-bold text-app-hint">
-              <span class="spinner text-app-button"></span>
-              <span id="loadingStatus">${isLive ? 'Аналізую ваш запит…' : 'Генерація (стан збережено)'}</span>
-            </div>
+      <div class="message-enter mb-6 max-w-[68ch]" data-message-id="${escapeHtml(message.id)}">
+        <div class="mb-2 text-[11px] font-medium text-app-hint">Anki AI Workspace</div>
+        <div class="rounded-xl border border-[var(--app-border)] bg-[var(--app-secondary-bg)] p-4">
+          <div class="flex items-center gap-2 text-xs font-medium text-app-hint">
+            <span class="spinner text-app-link"></span>
+            <span id="loadingStatus">${isLive ? 'Аналізую ваш запит…' : 'Генерація (стан збережено)'}</span>
           </div>
-          <div class="mt-4 space-y-2.5">
-            <div class="skeleton h-3 w-11/12 rounded-full"></div>
-            <div class="skeleton h-3 w-full rounded-full"></div>
-            <div class="skeleton h-3 w-4/5 rounded-full"></div>
+          <div class="mt-3.5 space-y-2">
+            <div class="skeleton h-2.5 w-11/12 rounded-full"></div>
+            <div class="skeleton h-2.5 w-full rounded-full"></div>
+            <div class="skeleton h-2.5 w-4/5 rounded-full"></div>
           </div>
           ${stopButtonHtml}
         </div>
@@ -282,15 +340,15 @@ function renderMessage(message) {
 
   if (message.type === 'error') {
     return `
-      <div class="message-enter mb-5 flex items-start gap-3" data-message-id="${escapeHtml(message.id)}">
-        ${renderAssistantAvatar()}
-        <div class="min-w-0 max-w-3xl flex-1 rounded-3xl rounded-tl-md border border-red-500/20 bg-red-500/5 p-4">
-          <div class="flex items-center gap-2 text-sm font-extrabold text-red-500">
+      <div class="message-enter mb-6 max-w-[68ch]" data-message-id="${escapeHtml(message.id)}">
+        <div class="mb-1.5 text-[11px] font-medium text-app-hint">Anki AI Workspace</div>
+        <div class="rounded-xl border border-red-500/20 bg-red-500/5 p-4">
+          <div class="flex items-center gap-2 text-xs font-semibold text-red-400">
             <i data-lucide="circle-alert" class="h-4 w-4" aria-hidden="true"></i>
             Не вдалося отримати відповідь
           </div>
-          <p class="mt-2 text-sm text-app-hint">${escapeHtml(message.content)}</p>
-          <button class="mt-3 flex items-center gap-2 rounded-xl bg-app-link/10 px-3 py-2 text-xs font-bold text-app-button" type="button" data-action="retry-chat">
+          <p class="mt-1.5 text-sm text-app-hint">${escapeHtml(message.content)}</p>
+          <button class="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-secondary-bg)] px-3 py-1.5 text-xs font-semibold text-app-text transition hover:border-[var(--app-border-strong)]" type="button" data-action="retry-chat">
             <i data-lucide="rotate-cw" class="h-3.5 w-3.5" aria-hidden="true"></i>
             Спробувати ще
           </button>
@@ -301,11 +359,11 @@ function renderMessage(message) {
 
   if (message.role === 'user') {
     return `
-      <div class="message-enter mb-5 flex justify-end pl-8 sm:pl-20" data-message-id="${escapeHtml(message.id)}" data-role="user">
-        <div class="user-message-bubble max-w-3xl rounded-3xl rounded-br-md px-4 py-3 text-app-button-text shadow-sm" style="background: var(--app-user-msg);">
-          ${message.attachment ? `<div class="mb-2 flex items-center gap-2 rounded-xl bg-black/10 px-2.5 py-2 text-xs font-semibold"><i data-lucide="paperclip" class="h-3.5 w-3.5" aria-hidden="true"></i><span class="truncate">${escapeHtml(message.attachment.name)}</span></div>` : ''}
-          <div class="whitespace-pre-wrap text-sm leading-6">${escapeHtml(message.content)}</div>
-          <time class="mt-1.5 block text-right text-[10px] opacity-70">${formatRelativeDate(message.createdAt)}</time>
+      <div class="message-enter mb-6 flex justify-end" data-message-id="${escapeHtml(message.id)}" data-role="user">
+        <div class="user-message-bubble max-w-[78%] rounded-2xl px-4 py-3 text-app-text" style="background: var(--app-user-msg);">
+          ${message.attachment ? `<div class="mb-2 flex items-center gap-2 rounded-lg bg-black/10 px-2.5 py-1.5 text-xs font-medium"><i data-lucide="paperclip" class="h-3.5 w-3.5 shrink-0 text-app-hint" aria-hidden="true"></i><span class="truncate">${escapeHtml(message.attachment.name)}</span></div>` : ''}
+          <div class="whitespace-pre-wrap text-[15px] leading-[1.6]">${escapeHtml(message.content)}</div>
+          <time class="mt-1.5 block text-right text-[10px] text-app-hint">${formatRelativeDate(message.createdAt)}</time>
         </div>
       </div>
     `;
@@ -313,27 +371,16 @@ function renderMessage(message) {
 
   const cardMarkup = message.type === 'cards' ? renderCards(message) : '';
   return `
-    <div class="message-enter mb-5 flex items-start gap-3" data-message-id="${escapeHtml(message.id)}">
-      ${renderAssistantAvatar()}
-      <div class="min-w-0 max-w-3xl flex-1">
-        <div class="mb-1.5 flex items-center gap-2">
-          <span class="text-xs font-extrabold">Anki Gemini</span>
-          <span class="rounded-full bg-app-link/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-app-button">AI</span>
-        </div>
-        <div class="rounded-3xl rounded-tl-md border surface bg-app-surface p-4 shadow-sm">
-          ${message.type === 'cards' && /^\s*\{[\s\S]*\}\s*$/.test(String(message.content || '').trim()) ? '' : `<div class="markdown">${renderMarkdown(message.content)}</div>`}
-          ${cardMarkup}
-        </div>
-        <p class="mt-1.5 px-1 text-[10px] text-app-hint">${formatRelativeDate(message.createdAt)}</p>
+    <div class="message-enter mb-7" data-message-id="${escapeHtml(message.id)}">
+      <div class="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-app-hint">
+        <span class="text-app-text/80">Anki AI Workspace</span>
+        <span>·</span>
+        <time>${formatRelativeDate(message.createdAt)}</time>
       </div>
-    </div>
-  `;
-}
-
-function renderAssistantAvatar() {
-  return `
-    <div class="ai-gradient mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-md shadow-violet-500/15">
-      <i data-lucide="sparkles" class="h-4 w-4" aria-hidden="true"></i>
+      <div class="min-w-0 max-w-[68ch] text-[15px] leading-[1.68] text-app-text">
+        ${message.type === 'cards' && /^\s*\{[\s\S]*\}\s*$/.test(String(message.content || '').trim()) ? '' : `<div class="markdown">${renderMarkdown(message.content)}</div>`}
+      </div>
+      ${cardMarkup}
     </div>
   `;
 }
@@ -344,9 +391,13 @@ function renderCards(message) {
     ? message.fieldNames
     : resolveFieldNames(cards);
   const scopeClass = `msg-cards-scope-${escapeHtml(message.id || 'def')}`;
-  const scopedCss = (typeof scopePreviewCss === 'function' && message.modelCss)
+  const rawScopedCss = (typeof scopePreviewCss === 'function' && message.modelCss)
     ? scopePreviewCss(message.modelCss, `.${scopeClass}`)
     : '';
+  const scopedCss = rawScopedCss.replace(
+    /(background(?:-color)?\s*:\s*)(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\))(\s*(?:!important)?)/gi,
+    '$1var(--app-card-bg)$2'
+  );
 
   const INITIAL_VISIBLE_COUNT = 6;
   const hasExtra = cards.length > INITIAL_VISIBLE_COUNT;
@@ -358,31 +409,31 @@ function renderCards(message) {
     const [head, ...rest] = entries;
     const visibleRest = rest.filter(([name, value]) => typeof isFieldEmpty === 'function' ? !isFieldEmpty(value) : String(value ?? '').trim().length > 0);
     return `
-    <div class="flip-card" data-card-index="${index}" data-message-id="${escapeHtml(message.id)}">
+    <div class="flip-card group" data-card-index="${index}" data-message-id="${escapeHtml(message.id)}">
       <div class="flip-card-inner">
         <div class="flip-face front card">
-          <div class="relative z-[1] flex items-center justify-between gap-2 mb-1.5">
-            <span class="rounded-full bg-app-link/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-app-button">${escapeHtml(head[0])} · ${index + 1}</span>
-            <span class="text-[10px] font-semibold text-app-hint flex items-center gap-1">
+          <div class="relative z-[1] mb-2 flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] font-medium tabular-nums text-app-hint">${escapeHtml(head[0])} · ${index + 1}</span>
+            <span class="flex items-center gap-1 text-[11px] text-app-hint opacity-0 transition-opacity group-hover:opacity-100">
               <i data-lucide="rotate-3d" class="h-3.5 w-3.5" aria-hidden="true"></i>
             </span>
           </div>
-          <div class="card-content text-sm font-extrabold leading-5" data-field="${escapeHtml(head[0])}">
+          <div class="card-content font-serif text-[15px] font-medium leading-relaxed text-app-text" data-field="${escapeHtml(head[0])}">
             <div class="card-value">${escapeHtml(head[1])}</div>
           </div>
         </div>
         <div class="flip-face back card">
-          <div class="relative z-[1] flex items-center justify-between gap-2 mb-1.5">
-            <span class="rounded-full bg-app-link/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-app-button">Зворот · ${index + 1}</span>
-            <span class="text-[10px] font-semibold text-app-hint flex items-center gap-1">
+          <div class="relative z-[1] mb-2 flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] font-medium tabular-nums text-app-hint">Відповідь · ${index + 1}</span>
+            <span class="flex items-center gap-1 text-[11px] text-app-hint opacity-0 transition-opacity group-hover:opacity-100">
               <i data-lucide="rotate-3d" class="h-3.5 w-3.5" aria-hidden="true"></i>
             </span>
           </div>
           <div class="card-fields">
             ${visibleRest.map(([name, value], position) => `
               <div class="anki-field anki-field-${position + 2}" data-field="${escapeHtml(name)}">
-                <div class="text-[10px] font-extrabold uppercase tracking-wider anki-field-name label ${position === 0 ? 'text-emerald-500' : 'text-app-hint'}">${escapeHtml(name)}</div>
-                <div class="card-field-value text-xs font-bold leading-5 anki-field-value content">${escapeHtml(value)}</div>
+                <div class="anki-field-name label text-[10px] font-semibold uppercase tracking-wider ${position === 0 ? 'text-emerald-400' : 'text-app-hint'}">${escapeHtml(name)}</div>
+                <div class="card-field-value anki-field-value content text-xs font-medium leading-5 text-app-text">${escapeHtml(value)}</div>
               </div>
             `).join('') || '<div class="text-xs text-app-hint">Немає додаткових полів</div>'}
           </div>
@@ -392,29 +443,35 @@ function renderCards(message) {
   `;};
 
   return `
-    <div class="mt-3 ${scopeClass}">
+    <div class="mt-4 ${scopeClass}">
       ${scopedCss ? `<style>${scopedCss}</style>` : ''}
-      <div class="grid gap-3 ${cards.length > 1 ? 'md:grid-cols-2' : ''}">
+      <div class="grid grid-cols-1 gap-3 ${cards.length > 1 ? 'sm:grid-cols-2' : ''}">
         ${initialCards.map(renderCardItem).join('')}
       </div>
       ${hasExtra ? `
-        <div class="extra-cards-container hidden mt-3 grid gap-3 ${cards.length > 1 ? 'md:grid-cols-2' : ''}" id="extraCards-${escapeHtml(message.id)}">
+        <div class="extra-cards-container hidden mt-3 grid grid-cols-1 gap-3 ${cards.length > 1 ? 'sm:grid-cols-2' : ''}" id="extraCards-${escapeHtml(message.id)}">
           ${extraCards.map((card, idx) => renderCardItem(card, idx + INITIAL_VISIBLE_COUNT)).join('')}
         </div>
-        <button class="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-app-border bg-app-secondary-bg/60 px-3 py-2 text-xs font-extrabold text-app-hint transition hover:bg-app-secondary-bg hover:text-app-text" type="button" data-action="toggle-extra-cards" data-message-id="${escapeHtml(message.id)}">
-          <i data-lucide="chevron-down" class="h-3.5 w-3.5 transition-transform duration-200" aria-hidden="true"></i>
-          <span class="toggle-extra-label">Показати ще ${extraCards.length} карток (всього ${cards.length})</span>
-        </button>
       ` : ''}
-      <div class="mt-4 flex flex-col sm:flex-row items-center gap-2">
-        <button class="flex flex-1 w-full items-center justify-center gap-2 rounded-2xl bg-app-link/10 px-4 py-3 text-sm font-extrabold text-app-button transition hover:bg-app-link/20 border border-app-border/40" type="button" data-action="preview-message-cards" data-message-id="${escapeHtml(message.id)}">
-          <i data-lucide="eye" class="h-4 w-4" aria-hidden="true"></i>
-          Оглянути картки · ${cards.length}
-        </button>
-        <button class="primary-button flex flex-1 w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-extrabold shadow-sm transition hover:brightness-95" type="button" data-action="save-message-cards" data-message-id="${escapeHtml(message.id)}">
-          <i data-lucide="bookmark-plus" class="h-4 w-4" aria-hidden="true"></i>
-          Зберегти в мої колоди · ${cards.length}
-        </button>
+      <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          ${hasExtra ? `
+            <button class="inline-flex items-center gap-1.5 py-1 text-xs font-medium text-app-hint transition hover:text-app-text" type="button" data-action="toggle-extra-cards" data-message-id="${escapeHtml(message.id)}">
+              <i data-lucide="chevron-down" class="h-3.5 w-3.5 transition-transform duration-200" aria-hidden="true"></i>
+              <span class="toggle-extra-label">Показати ще ${extraCards.length} карток</span>
+            </button>
+          ` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button class="surface inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold text-app-text transition hover:border-[var(--app-border-strong)]" type="button" data-action="preview-message-cards" data-message-id="${escapeHtml(message.id)}">
+            <i data-lucide="eye" class="h-3.5 w-3.5 text-app-hint" aria-hidden="true"></i>
+            <span>Оглянути · <span class="font-mono tabular-nums">${cards.length}</span></span>
+          </button>
+          <button class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-app-button px-3.5 py-2 text-xs font-semibold text-app-button-text transition hover:opacity-90" type="button" data-action="save-message-cards" data-message-id="${escapeHtml(message.id)}">
+            <i data-lucide="bookmark-plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
+            <span>Зберегти в колоду · <span class="font-mono tabular-nums">${cards.length}</span></span>
+          </button>
+        </div>
       </div>
     </div>
   `;
@@ -442,7 +499,7 @@ async function getAssistantReply(text, file, signal = null) {
     form.append('style_css', chosen.css);
   }
   if (file) form.append('document', file);
-  const response = await apiFetch('/api/chat', { method: 'POST', body: form, signal });
+  const response = await apiFetch('/api/chat', { method: 'POST', body: form, signal, retries: 0 });
   const payload = await response.json();
   const model = payload.model && typeof payload.model === 'object' ? payload.model : {};
   const fieldNames = resolveFieldNames(payload.cards || [], model.field_names);

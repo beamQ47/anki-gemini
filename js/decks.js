@@ -562,7 +562,7 @@ function saveDecksLocally() {
 
 function setStorageStatus(text, type) {
   elements.storageStatusText.textContent = text;
-  elements.storageStatusDot.className = `h-2 w-2 rounded-full ${type === 'error' ? 'bg-red-500' : type === 'remote' ? 'bg-violet-500' : 'bg-emerald-500'}`;
+  elements.storageStatusDot.className = `h-2 w-2 rounded-full ${type === 'error' ? 'bg-red-500' : type === 'remote' ? 'bg-app-link' : 'bg-emerald-500'}`;
 }
 
 // --- СИНХРОНІЗАЦІЯ З СЕРВЕРОМ ---
@@ -912,6 +912,19 @@ function countSubtreeDecks(deckId, decks) {
   return total;
 }
 
+/** Сумарна кількість карток у гілці (власні + нащадки). */
+function countSubtreeCards(deckId, decks) {
+  const targetId = normalizeUuid(deckId);
+  let total = 0;
+  for (const deck of decks) {
+    const id = normalizeUuid(deck.id);
+    if (id === targetId || isDescendantDeck(deck.id, deckId, decks)) {
+      total += Array.isArray(deck.cards) ? deck.cards.length : 0;
+    }
+  }
+  return total;
+}
+
 /**
  * Рядок дерева: відступ, розкривачка, підпис шляху, вибір батька.
  *
@@ -922,13 +935,10 @@ function countSubtreeDecks(deckId, decks) {
 function renderDeckRow(row) {
   const deck = row.deck;
   const active = deck.id === appState.activeDeckId;
-  const initial = deck.title.trim().charAt(0).toUpperCase() || 'A';
-  const indent = row.depth * 16;
-  const ancestors = deckAncestors(deck, appState.decks);
-  const subtree = countSubtreeDecks(deck.id, appState.decks);
+  const indent = row.depth * 14;
   const toggle = row.hasChildren
-    ? `<button class="deck-toggle flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-app-hint transition hover:bg-app-link/10" type="button" data-action="toggle-deck-node" data-deck-id="${escapeHtml(deck.id)}" aria-expanded="${row.expanded}" aria-label="${row.expanded ? 'Згорнути' : 'Розгорнути'} ${escapeHtml(deck.title)}">
-        <i data-lucide="${row.expanded ? 'chevron-down' : 'chevron-right'}" class="h-4 w-4" aria-hidden="true"></i>
+    ? `<button class="deck-toggle flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-app-hint transition hover:bg-[var(--app-input-bg)] hover:text-app-text" type="button" data-action="toggle-deck-node" data-deck-id="${escapeHtml(deck.id)}" aria-expanded="${row.expanded}" aria-label="${row.expanded ? 'Згорнути' : 'Розгорнути'} ${escapeHtml(deck.title)}">
+        <i data-lucide="${row.expanded ? 'chevron-down' : 'chevron-right'}" class="h-3.5 w-3.5" aria-hidden="true"></i>
       </button>`
     : '<span class="deck-toggle h-5 w-5 shrink-0" aria-hidden="true"></span>';
 
@@ -937,58 +947,54 @@ function renderDeckRow(row) {
     return `<option value="${escapeHtml(option.id || '')}" ${selected ? 'selected' : ''} ${option.disabled ? 'disabled' : ''}>${'— '.repeat(option.depth)}${escapeHtml(option.title)}</option>`;
   }).join('');
 
+  const displayCount = row.hasChildren ? countSubtreeCards(deck.id, appState.decks) : deck.cards.length;
+
   return `
-      <article class="deck-option rounded-xl border ${active ? 'is-selected' : ''} border-app-hint/10 p-2 px-2.5" data-deck-id="${escapeHtml(deck.id)}" style="margin-left:${indent}px">
-        <div class="flex items-center gap-1.5">
-          ${toggle}
-          <button class="flex min-w-0 flex-1 items-center gap-2 text-left" type="button" data-action="select-deck" data-deck-id="${escapeHtml(deck.id)}" aria-label="Обрати колоду ${escapeHtml(deck.title)}">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-app-button text-app-button-text' : 'bg-app-link/10 text-app-button'} text-xs font-extrabold">${escapeHtml(initial)}</span>
-            <span class="min-w-0 flex-1">
-              <span class="block truncate text-xs font-extrabold">${escapeHtml(deck.title)}</span>
-              ${ancestors.length
-                ? `<span class="block truncate text-[9px] font-medium text-app-hint">${escapeHtml(ancestors.map(item => item.title).join(' / '))}</span>`
-                : ''}
-              <span class="flex flex-wrap items-center gap-1 text-[10px] font-medium text-app-hint">
-                <i data-lucide="layers-2" class="h-3 w-3" aria-hidden="true"></i>
-                ${deck.cards.length} ${pluralizeCards(deck.cards.length)}
-                ${row.hasChildren ? `<span class="rounded-full bg-app-link/10 px-1 py-0.2 text-[9px] text-app-button">+${subtree}</span>` : ''}
-              </span>
-            </span>
-            <i data-lucide="check-circle-2" class="h-3.5 w-3.5 shrink-0 ${active ? 'text-app-button' : 'hidden'}" aria-hidden="true"></i>
+      <article class="deck-option deck-tree-row group flex items-center gap-1 px-2 py-1 ${active ? 'is-selected is-active' : ''}" data-deck-id="${escapeHtml(deck.id)}" style="margin-left:${indent}px">
+        ${toggle}
+        <button class="flex min-w-0 flex-1 items-center justify-between gap-2 py-0.5 text-left" type="button" data-action="select-deck" data-deck-id="${escapeHtml(deck.id)}" aria-label="Обрати колоду ${escapeHtml(deck.title)}">
+          <span class="min-w-0 flex-1 truncate text-xs ${active ? 'font-semibold text-app-text' : 'font-medium text-app-text/90'}">${escapeHtml(deck.title)}</span>
+          <span class="deck-row-count shrink-0 font-mono text-[11px] tabular-nums text-app-hint group-hover:hidden group-focus-within:hidden">${displayCount}</span>
+        </button>
+        <select class="deck-parent-select hidden" data-deck-id="${escapeHtml(deck.id)}" aria-label="Вкласти в колоду">${parentSelect}</select>
+        <div class="deck-row-actions hidden shrink-0 items-center group-hover:inline-flex group-focus-within:inline-flex">
+          <button class="action-button flex h-6 w-6 items-center justify-center rounded-md text-app-hint transition hover:bg-[var(--app-input-bg)] hover:text-app-text" type="button" data-action="new-subdeck" data-deck-id="${escapeHtml(deck.id)}" title="Створити підколоду" aria-label="Створити підколоду в «${escapeHtml(deck.title)}»">
+            <i data-lucide="plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
           </button>
-        </div>
-        <div class="mt-1.5 flex items-center justify-between gap-1 border-t border-app-hint/10 pt-1.5">
-          <label class="min-w-0 flex-1">
-            <span class="sr-only">Вкласти в колоду</span>
-            <select class="deck-parent-select w-full appearance-none rounded-lg border muted-surface border-app-hint/10 bg-app-bg px-1.5 py-1 text-[10px] font-bold text-app-hint" data-deck-id="${escapeHtml(deck.id)}">
-              ${parentSelect}
-            </select>
-          </label>
-          <div class="flex shrink-0 items-center gap-0.5">
-            <button class="action-button flex h-7 w-7 items-center justify-center rounded-lg text-app-hint transition hover:bg-emerald-500/10 hover:text-emerald-500" type="button" data-action="new-subdeck" data-deck-id="${escapeHtml(deck.id)}" title="Створити підколоду" aria-label="Створити підколоду в «${escapeHtml(deck.title)}»">
-              <i data-lucide="folder-plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
-            </button>
-            <button class="action-button flex h-7 w-7 items-center justify-center rounded-lg text-app-hint transition hover:bg-app-link/10 hover:text-app-button" type="button" data-action="edit-deck" data-deck-id="${escapeHtml(deck.id)}" title="Редагувати картки" aria-label="Редагувати ${escapeHtml(deck.title)}">
-              <i data-lucide="pencil" class="h-3.5 w-3.5" aria-hidden="true"></i>
-            </button>
-            <button class="action-button flex h-7 w-7 items-center justify-center rounded-lg text-app-hint transition hover:bg-violet-500/10 hover:text-violet-400" type="button" data-action="download-deck" data-deck-id="${escapeHtml(deck.id)}" title="Завантажити .apkg" aria-label="Завантажити .apkg ${escapeHtml(deck.title)}">
-              <i data-lucide="download" class="h-3.5 w-3.5" aria-hidden="true"></i>
-            </button>
-            <button class="action-button flex h-7 w-7 items-center justify-center rounded-lg text-app-hint transition hover:bg-red-500/10 hover:text-red-500" type="button" data-action="delete-deck" data-deck-id="${escapeHtml(deck.id)}" title="Видалити колоду" aria-label="Видалити ${escapeHtml(deck.title)}">
-              <i data-lucide="trash-2" class="h-3.5 w-3.5" aria-hidden="true"></i>
-            </button>
-          </div>
+          <button class="action-button flex h-6 w-6 items-center justify-center rounded-md text-app-hint transition hover:bg-[var(--app-input-bg)] hover:text-app-text" type="button" data-action="edit-deck" data-deck-id="${escapeHtml(deck.id)}" title="Редагувати картки" aria-label="Редагувати ${escapeHtml(deck.title)}">
+            <i data-lucide="pencil" class="h-3 w-3" aria-hidden="true"></i>
+          </button>
+          <button class="action-button flex h-6 w-6 items-center justify-center rounded-md text-app-hint transition hover:bg-[var(--app-input-bg)] hover:text-app-text" type="button" data-action="download-deck" data-deck-id="${escapeHtml(deck.id)}" title="Завантажити .apkg" aria-label="Завантажити .apkg ${escapeHtml(deck.title)}">
+            <i data-lucide="download" class="h-3 w-3" aria-hidden="true"></i>
+          </button>
+          <button class="action-button flex h-6 w-6 items-center justify-center rounded-md text-app-hint transition hover:bg-red-500/10 hover:text-red-400" type="button" data-action="delete-deck" data-deck-id="${escapeHtml(deck.id)}" title="Видалити колоду" aria-label="Видалити ${escapeHtml(deck.title)}">
+            <i data-lucide="trash-2" class="h-3 w-3" aria-hidden="true"></i>
+          </button>
         </div>
       </article>
     `;
 }
 
 function renderDecks() {
-  elements.deckList.innerHTML = flattenDeckTree(appState.decks, appState.collapsedDeckIds)
-    .map(renderDeckRow).join('');
+  const searchInput = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+    ? document.getElementById('sidebarDeckSearch')
+    : null;
+  const query = String(searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+  let rows = flattenDeckTree(appState.decks, query ? new Set() : appState.collapsedDeckIds);
+  if (query) {
+    rows = rows.filter(row => {
+      const path = deckPathString(row.deck, appState.decks).toLowerCase();
+      return row.deck.title.toLowerCase().includes(query) || path.includes(query);
+    });
+  }
+  elements.deckList.innerHTML = rows.map(renderDeckRow).join('');
 
   const totalCards = getTotalCards();
   elements.deckSummary.textContent = `${totalCards} ${pluralizeCards(totalCards)} у ${appState.decks.length} ${pluralizeDecks(appState.decks.length)}`;
+  const countBadge = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+    ? document.getElementById('sidebarDecksCount')
+    : null;
+  if (countBadge) countBadge.textContent = String(appState.decks.length);
   elements.emptyDecksState.classList.toggle('hidden', appState.decks.length > 0);
   refreshIcons(elements.deckList);
   // Список стилів для генерації будується з тих самих колод, тож він
@@ -1080,7 +1086,7 @@ function cardLabel(card, fieldNames) {
 }
 
 const FIELD_ICONS = ['circle-dot', 'circle-check', 'notebook-tabs', 'book-open', 'link-2', 'lightbulb'];
-const FIELD_ICON_COLORS = ['text-app-button', 'text-emerald-500', 'text-violet-500', 'text-teal-400', 'text-amber-500', 'text-rose-500'];
+const FIELD_ICON_COLORS = ['text-app-link', 'text-emerald-500', 'text-app-text', 'text-teal-400', 'text-amber-500', 'text-rose-500'];
 
 /** Поля редактора будуються з fieldNames, тому їх number не зафіксовано. */
 function renderFieldInputs(names, values, disabled) {
@@ -2387,27 +2393,26 @@ function renderDeckOptions() {
     const deck = row.deck;
     const path = deckAncestors(deck, appState.decks).map(item => item.title).join(' / ');
     const indent = query ? 0 : row.depth * 14;
+    const subtree = !row.expanded && row.hasChildren ? countSubtreeDecks(deck.id, appState.decks) : 0;
     const toggle = !query && hasParents
       ? (row.hasChildren
-          ? `<button class="deck-toggle flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-app-hint transition hover:bg-app-link/10 hover:text-app-text" type="button" data-modal-action="toggle-modal-deck-node" data-deck-id="${escapeHtml(deck.id)}" aria-expanded="${row.expanded}" aria-label="${row.expanded ? 'Згорнути' : 'Розгорнути'} ${escapeHtml(deck.title)}">
-               <i data-lucide="${row.expanded ? 'chevron-down' : 'chevron-right'}" class="h-4 w-4" aria-hidden="true"></i>
+          ? `<button class="deck-toggle flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-app-hint transition hover:bg-[var(--app-input-bg)] hover:text-app-text" type="button" data-modal-action="toggle-modal-deck-node" data-deck-id="${escapeHtml(deck.id)}" aria-expanded="${row.expanded}" aria-label="${row.expanded ? 'Згорнути' : 'Розгорнути'} ${escapeHtml(deck.title)}">
+               <i data-lucide="${row.expanded ? 'chevron-down' : 'chevron-right'}" class="h-3.5 w-3.5" aria-hidden="true"></i>
              </button>`
-          : '<span class="deck-toggle h-7 w-7 shrink-0" aria-hidden="true"></span>')
+          : '<span class="deck-toggle h-6 w-6 shrink-0" aria-hidden="true"></span>')
       : '';
 
     return `
-    <div class="flex min-w-0 items-center gap-1.5" style="margin-left:${indent}px">
+    <div class="flex min-w-0 items-center gap-1 ${!query && row.depth > 0 ? 'border-l border-[var(--app-border)] pl-1' : ''}" style="margin-left:${indent}px">
       ${toggle}
-      <label class="deck-option relative flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl border border-app-hint/10 px-3 py-2 ${deck.id === selected ? 'is-selected' : ''}">
+      <label class="deck-option relative flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-transparent px-2.5 py-2 transition ${deck.id === selected ? 'is-selected bg-app-link/10' : 'hover:bg-[var(--app-input-bg)]'}">
         <input class="sr-only" type="radio" name="targetDeck" value="${escapeHtml(deck.id)}" ${deck.id === selected ? 'checked' : ''}>
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-app-link/10 text-app-button">
-          <i data-lucide="layers-3" class="h-4 w-4" aria-hidden="true"></i>
-        </span>
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-sm font-bold leading-5">${escapeHtml(deck.title)}</span>
-          <span class="block truncate text-[11px] leading-4 text-app-hint">${path ? escapeHtml(path) + ' / ' : ''}${deck.cards.length} ${pluralizeCards(deck.cards.length)}</span>
+          <span class="block truncate text-xs ${deck.id === selected ? 'font-semibold text-app-text' : 'font-medium text-app-text/90'}">${escapeHtml(deck.title)}${subtree ? ` <span class="font-mono text-[10px] tabular-nums text-app-hint">· +${subtree}</span>` : ''}</span>
+          ${query && path ? `<span class="block truncate text-[10px] text-app-hint">${escapeHtml(path)}</span>` : ''}
         </span>
-        <i data-lucide="check-circle-2" class="h-4 w-4 shrink-0 text-app-button ${deck.id === selected ? '' : 'hidden'}" aria-hidden="true"></i>
+        <span class="shrink-0 font-mono text-[11px] tabular-nums text-app-hint">${deck.cards.length}</span>
+        <i data-lucide="check" class="h-3.5 w-3.5 shrink-0 text-app-link ${deck.id === selected ? '' : 'hidden'}" aria-hidden="true"></i>
       </label>
     </div>
   `;

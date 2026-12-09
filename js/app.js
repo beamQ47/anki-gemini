@@ -7,10 +7,10 @@ var API_BASE_URL = (typeof window !== 'undefined' && window.API_BASE_URL) ||
   (typeof window !== 'undefined' && window.ANKI_API_BASE_URL) ||
   (typeof location !== 'undefined' && LOCAL_API_HOSTS.has(location.hostname)
     ? ''
-    : 'https://anki-gemini-api.onrender.com');
-const STORAGE_KEY = 'anki-gemini-decks-v1';
-const MESSAGES_KEY = 'anki-gemini-messages-v1';
-const THEME_KEY = 'anki-gemini-theme-v1';
+    : 'https://anki-ai-workspace.onrender.com');
+const STORAGE_KEY = 'anki-ai-workspace-decks-v1';
+const MESSAGES_KEY = 'anki-ai-workspace-messages-v1';
+const THEME_KEY = 'anki-ai-workspace-theme-v1';
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 // Має збігатися з SUPPORTED_MIME на сервері. .docx прибрано: Gemini не
 // розбирає його з байтів, тож файл проходив би перевірку в браузері й падав
@@ -24,12 +24,10 @@ const elements = {
   openSidebarButton: document.getElementById('openSidebarButton'),
   closeSidebarButton: document.getElementById('closeSidebarButton'),
   themeToggleButton: document.getElementById('themeToggleButton'),
-  myDecksButton: document.getElementById('myDecksButton'),
   deckListPanel: document.getElementById('deckListPanel'),
   deckList: document.getElementById('deckList'),
   deckSummary: document.getElementById('deckSummary'),
   emptyDecksState: document.getElementById('emptyDecksState'),
-  stylesNavButton: document.getElementById('stylesNavButton'),
   deckWindow: document.getElementById('deckWindow'),
   editorPanel: document.getElementById('editorPanel'),
   editorBackButton: document.getElementById('editorBackButton'),
@@ -138,7 +136,6 @@ const elements = {
   processDrawerBackdrop: document.getElementById('processDrawerBackdrop'),
   openProcessDrawerButton: document.getElementById('openProcessDrawerButton'),
   closeProcessDrawerButton: document.getElementById('closeProcessDrawerButton'),
-  sidebarProcessButton: document.getElementById('sidebarProcessButton'),
   processDrawerStateBadge: document.getElementById('processDrawerStateBadge'),
   processActiveModelBadge: document.getElementById('processActiveModelBadge'),
   processCurrentStatusText: document.getElementById('processCurrentStatusText'),
@@ -148,9 +145,6 @@ const elements = {
   processEventLog: document.getElementById('processEventLog'),
   clearProcessLogButton: document.getElementById('clearProcessLogButton'),
   processLastLatency: document.getElementById('processLastLatency'),
-  processHeaderPing: document.getElementById('processHeaderPing'),
-  processHeaderDot: document.getElementById('processHeaderDot'),
-  sidebarProcessBadge: document.getElementById('sidebarProcessBadge'),
   stepRequest: document.getElementById('stepRequest'),
   stepModelSearch: document.getElementById('stepModelSearch'),
   stepGeneration: document.getElementById('stepGeneration'),
@@ -265,12 +259,18 @@ function resolveTheme() {
 }
 
 const THEME_COLORS = {
-  light: '#f8fafc',
-  dark: '#0f172a'
+  light: '#f9f9f7',
+  dark: '#131314'
 };
 
 function syncThemeButton() {
   const isDark = resolveTheme() === 'dark';
+  const darkBtn = document.getElementById('accountThemeDarkButton');
+  const lightBtn = document.getElementById('accountThemeLightButton');
+  if (darkBtn) darkBtn.classList.toggle('is-active', isDark);
+  if (lightBtn) lightBtn.classList.toggle('is-active', !isDark);
+
+  if (!elements.themeToggleButton) return;
   const icon = elements.themeToggleButton.querySelector('[data-lucide]');
   if (icon) {
     icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
@@ -341,6 +341,15 @@ function openDrawer() {
   elements.sidebar.classList.add('drawer-open');
   elements.drawerBackdrop.classList.remove('hidden');
   elements.drawerBackdrop.classList.add('fade-enter');
+}
+
+function toggleSidebar() {
+  if (desktopQuery.matches) {
+    elements.sidebar?.classList.toggle('sidebar-collapsed');
+    return;
+  }
+  if (appState.drawerOpen) closeDrawer();
+  else openDrawer();
 }
 
 function closeDrawer() {
@@ -546,9 +555,9 @@ function updateStepUI(stepId, isComplete, isActive) {
   if (!el) return;
   const dot = el.querySelector('.step-dot');
   if (isActive) {
-    el.className = 'flex items-center gap-2.5 text-xs text-violet-400 font-bold';
+    el.className = 'flex items-center gap-2.5 text-xs text-app-link font-semibold';
     if (dot) {
-      dot.className = 'step-dot flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-violet-400 text-[10px] font-extrabold ring-2 ring-violet-500/50 animate-pulse';
+      dot.className = 'step-dot flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-app-link/15 text-app-link text-[10px] font-bold ring-1 ring-app-link/40';
     }
   } else if (isComplete) {
     el.className = 'flex items-center gap-2.5 text-xs text-emerald-400 font-medium';
@@ -573,33 +582,19 @@ function renderProcessDrawer() {
   const isErr = processState.status === 'error';
 
   let badgeText = 'Вільний';
-  let badgeClasses = 'bg-emerald-500/15 text-emerald-500';
-  let dotColor = 'bg-emerald-500';
+  let badgeClasses = 'bg-emerald-500/15 text-emerald-400';
 
   if (isBusy) {
     badgeText = processState.status === 'searching' ? 'Пошук моделі...' : 'Генерація...';
-    badgeClasses = 'bg-violet-500/15 text-violet-400';
-    dotColor = 'bg-violet-400';
+    badgeClasses = 'bg-app-link/15 text-app-link';
   } else if (isErr) {
     badgeText = 'Помилка';
-    badgeClasses = 'bg-red-500/15 text-red-500';
-    dotColor = 'bg-red-500';
+    badgeClasses = 'bg-red-500/15 text-red-400';
   }
 
   if (elements.processDrawerStateBadge) {
     elements.processDrawerStateBadge.textContent = badgeText;
     elements.processDrawerStateBadge.className = `rounded-full px-2 py-0.5 text-[10px] font-extrabold ${badgeClasses}`;
-  }
-  if (elements.sidebarProcessBadge) {
-    elements.sidebarProcessBadge.textContent = isBusy ? 'Активний' : 'Готовий';
-    elements.sidebarProcessBadge.className = `rounded-full px-2 py-0.5 text-[10px] font-extrabold ${badgeClasses}`;
-  }
-  if (elements.processHeaderDot) {
-    elements.processHeaderDot.className = `relative inline-flex h-2.5 w-2.5 rounded-full ${dotColor}`;
-  }
-  if (elements.processHeaderPing) {
-    if (isBusy) elements.processHeaderPing.classList.remove('hidden');
-    else elements.processHeaderPing.classList.add('hidden');
   }
 
   if (elements.processModelChainCount) {
@@ -657,17 +652,17 @@ function renderProcessDrawer() {
   if (elements.processModelChainList) {
     elements.processModelChainList.innerHTML = processState.modelChain.map(m => {
       const isCurrent = (processState.activeModel === m.name && isBusy) || (processState.lastModel === m.name && !isBusy);
-      const bg = isCurrent ? 'border-violet-500/40 bg-violet-500/10' : 'border-app-hint/10 bg-app-surface';
+      const bg = isCurrent ? 'border-app-link/30 bg-app-link/10' : 'border-[var(--app-border)] bg-app-bg';
       const indicator = isCurrent
-        ? '<span class="inline-flex h-2 w-2 rounded-full bg-violet-400 animate-pulse"></span>'
+        ? '<span class="inline-flex h-2 w-2 rounded-full bg-app-link"></span>'
         : '<span class="inline-flex h-1.5 w-1.5 rounded-full bg-app-hint/30"></span>';
       return `
-        <div class="flex items-center justify-between p-2 rounded-xl border ${bg} transition">
-          <div class="flex items-center gap-2 min-w-0">
+        <div class="flex items-center justify-between rounded-xl border p-2 transition ${bg}">
+          <div class="flex min-w-0 items-center gap-2">
             ${indicator}
-            <span class="font-mono text-[11px] font-bold truncate text-app-text">${m.name}</span>
+            <span class="truncate font-mono text-[11px] font-medium tabular-nums text-app-text">${m.name}</span>
           </div>
-          <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${isCurrent ? 'bg-violet-500/20 text-violet-300' : 'text-app-hint bg-app-hint/10'}">${m.tag}</span>
+          <span class="rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase ${isCurrent ? 'bg-app-link/15 text-app-link' : 'bg-app-hint/10 text-app-hint'}">${m.tag}</span>
         </div>
       `;
     }).join('');
@@ -680,11 +675,11 @@ function renderProcessDrawer() {
       if (ev.level === 'success') { colorClass = 'text-emerald-400 font-semibold'; icon = '✓'; }
       else if (ev.level === 'warning') { colorClass = 'text-amber-400'; icon = '▲'; }
       else if (ev.level === 'error') { colorClass = 'text-red-400 font-semibold'; icon = '✕'; }
-      else if (ev.level === 'searching') { colorClass = 'text-violet-400'; icon = '🔍'; }
+      else if (ev.level === 'searching') { colorClass = 'text-app-link'; icon = '🔍'; }
       const displayTime = ev.timestamp
         ? new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
         : (ev.time || '--:--:--');
-      return `<div class="flex items-start gap-1.5 leading-snug"><span class="text-app-hint opacity-70 shrink-0">[${displayTime}]</span><span class="${colorClass}">${icon} ${escapeHtml(ev.text)}</span></div>`;
+      return `<div class="flex items-start gap-1.5 leading-snug"><span class="shrink-0 font-mono tabular-nums text-app-hint opacity-70">[${displayTime}]</span><span class="${colorClass}">${icon} ${escapeHtml(ev.text)}</span></div>`;
     }).join('');
   }
 
@@ -693,9 +688,7 @@ function renderProcessDrawer() {
     elements.processLastLatency.textContent = lat;
   }
 
-  if (typeof lucide !== 'undefined' && lucide.createIcons) {
-    lucide.createIcons();
-  }
+  refreshIcons(elements.processDrawer);
 }
 
 function addProcessEvent(text, level = 'info', model = null, timestamp = null) {
@@ -843,33 +836,61 @@ window.ProcessMonitor = {
   isBusy: () => Boolean(appState.isGenerating || processState.status === 'searching' || processState.status === 'generating')
 };
 
-elements.openSidebarButton.addEventListener('click', openDrawer);
-elements.themeToggleButton.addEventListener('click', toggleTheme);
-elements.closeSidebarButton.addEventListener('click', closeDrawer);
+elements.openSidebarButton?.addEventListener('click', toggleSidebar);
+elements.themeToggleButton?.addEventListener('click', toggleTheme);
+elements.closeSidebarButton?.addEventListener('click', toggleSidebar);
 elements.drawerBackdrop.addEventListener('click', closeDrawer);
 if (elements.openProcessDrawerButton) elements.openProcessDrawerButton.addEventListener('click', openProcessDrawer);
 if (elements.closeProcessDrawerButton) elements.closeProcessDrawerButton.addEventListener('click', closeProcessDrawer);
 if (elements.processDrawerBackdrop) elements.processDrawerBackdrop.addEventListener('click', closeProcessDrawer);
-if (elements.sidebarProcessButton) elements.sidebarProcessButton.addEventListener('click', openProcessDrawer);
 if (elements.clearProcessLogButton) elements.clearProcessLogButton.addEventListener('click', clearProcessLog);
 if (elements.abortGenerationButton) elements.abortGenerationButton.addEventListener('click', abortActiveGeneration);
 elements.chatSwitcherButton.addEventListener('click', () => toggleChatPanel());
-elements.newChatButton.addEventListener('click', () => {
+
+function startFreshChat() {
   createChat();
   renderChatState();
   toggleChatPanel(false);
+  if (!desktopQuery.matches) closeDrawer();
   elements.messageInput.focus();
   showToast('Новий чат створено');
   haptic();
-});
+}
 
-elements.chatList.addEventListener('click', event => {
+elements.newChatButton.addEventListener('click', startFreshChat);
+document.getElementById('sidebarNewChatButton')?.addEventListener('click', startFreshChat);
+
+function switchSidebarTab(tab) {
+  const isChats = tab === 'chats';
+  const decksTab = document.getElementById('sidebarTabDecks');
+  const chatsTab = document.getElementById('sidebarTabChats');
+  const decksPane = document.getElementById('sidebarDecksPane');
+  const chatsPane = document.getElementById('sidebarChatsPane');
+  if (decksTab) {
+    decksTab.classList.toggle('is-active', !isChats);
+    decksTab.setAttribute('aria-selected', String(!isChats));
+  }
+  if (chatsTab) {
+    chatsTab.classList.toggle('is-active', isChats);
+    chatsTab.setAttribute('aria-selected', String(isChats));
+  }
+  if (decksPane) decksPane.classList.toggle('hidden', isChats);
+  if (chatsPane) chatsPane.classList.toggle('hidden', !isChats);
+}
+
+document.getElementById('sidebarTabDecks')?.addEventListener('click', () => switchSidebarTab('decks'));
+document.getElementById('sidebarTabChats')?.addEventListener('click', () => switchSidebarTab('chats'));
+document.getElementById('sidebarDeckSearch')?.addEventListener('input', () => renderDecks());
+document.getElementById('sidebarChatSearch')?.addEventListener('input', () => renderChatList());
+
+function handleChatListAction(event) {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const chatId = button.dataset.chatId;
   if (button.dataset.action === 'select-chat') {
     switchChat(chatId);
     toggleChatPanel(false);
+    if (!desktopQuery.matches) closeDrawer();
     elements.messageInput.focus();
     haptic();
   } else if (button.dataset.action === 'rename-chat') {
@@ -879,7 +900,10 @@ elements.chatList.addEventListener('click', event => {
     event.stopPropagation();
     requestChatDelete(chatId);
   }
-});
+}
+
+elements.chatList.addEventListener('click', handleChatListAction);
+document.getElementById('sidebarChatList')?.addEventListener('click', handleChatListAction);
 
 // Клік поза панеллю закриває її. Слухач на документі, а не на main: інакше
 // клік у самій панеллю (перемикання чату) вважався б зовнішнім і закривав
@@ -888,10 +912,6 @@ document.addEventListener('click', event => {
   if (!isChatPanelOpen()) return;
   if (elements.chatPanel.contains(event.target) || elements.chatSwitcherButton.contains(event.target)) return;
   toggleChatPanel(false);
-});
-elements.myDecksButton.addEventListener('click', () => {
-  showDeckList();
-  if (!desktopQuery.matches) openDrawer();
 });
 
 // Клік поза списком стилів закриває його. Як і з панеллю чатів, слухач на
@@ -1037,11 +1057,7 @@ elements.deckSettingsDownloadButton.addEventListener('click', () => {
 // Бібліотека стилів. openStylesButton викликає функцію напряму, тому
 // openStyleModal сама відрізняє подію від id колоди.
 elements.openStylesButton.addEventListener('click', openStyleModal);
-elements.stylesNavButton.addEventListener('click', () => {
-  showDeckList();
-  openStyleModal('');
-  if (!desktopQuery.matches) closeDrawer();
-});
+document.getElementById('headerStylesButton')?.addEventListener('click', () => openStyleModal(''));
 elements.closeStyleModalButton.addEventListener('click', closeStyleModal);
 elements.cancelStyleModalButton.addEventListener('click', closeStyleModal);
 elements.createStyleButton.addEventListener('click', createDeckStyle);
@@ -1278,9 +1294,61 @@ elements.confirmModal.addEventListener('click', event => {
   if (event.target === elements.confirmModal) closeConfirmModal();
 });
 
+function openAccountSettingsModal() {
+  const modal = document.getElementById('accountSettingsModal');
+  if (!modal) return;
+  const totalCards = typeof getTotalCards === 'function' ? getTotalCards() : 0;
+  const totalDecks = Array.isArray(appState.decks) ? appState.decks.length : 0;
+  const subDecks = document.getElementById('accountSubDeckCount');
+  const subCards = document.getElementById('accountSubCardCount');
+  const dataSummary = document.getElementById('accountDataSummary');
+  const styleText = document.getElementById('accountDefaultStyleText');
+  if (subDecks) subDecks.textContent = String(totalDecks);
+  if (subCards) subCards.textContent = String(totalCards);
+  if (dataSummary) dataSummary.textContent = `${totalCards} ${pluralizeCards(totalCards)} у ${totalDecks} ${pluralizeDecks(totalDecks)}`;
+  if (styleText && elements.generationStyleLabel) styleText.textContent = elements.generationStyleLabel.textContent;
+  syncThemeButton();
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  refreshIcons(modal);
+}
+
+function closeAccountSettingsModal() {
+  const modal = document.getElementById('accountSettingsModal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+document.getElementById('openAccountSettingsButton')?.addEventListener('click', openAccountSettingsModal);
+document.getElementById('closeAccountSettingsButton')?.addEventListener('click', closeAccountSettingsModal);
+document.getElementById('accountSettingsModal')?.addEventListener('click', event => {
+  if (event.target.id === 'accountSettingsModal') closeAccountSettingsModal();
+});
+document.querySelectorAll('[data-account-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.accountTab;
+    document.querySelectorAll('[data-account-tab]').forEach(b => b.classList.toggle('is-active', b === btn));
+    document.querySelectorAll('[data-account-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.accountPane !== tab));
+  });
+});
+document.querySelectorAll('[data-set-theme]').forEach(btn => {
+  btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
+});
+document.getElementById('accountOpenStylePickerButton')?.addEventListener('click', () => {
+  closeAccountSettingsModal();
+  openStyleModal('');
+});
+document.getElementById('accountOpenStylesButton')?.addEventListener('click', () => {
+  closeAccountSettingsModal();
+  openStyleModal('');
+});
+
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
-  if (elements.styleModal.classList.contains('flex')) closeStyleModal();
+  const accountModal = document.getElementById('accountSettingsModal');
+  if (accountModal && accountModal.classList.contains('flex')) closeAccountSettingsModal();
+  else if (elements.styleModal.classList.contains('flex')) closeStyleModal();
   else if (elements.confirmModal.classList.contains('flex')) closeConfirmModal();
   else if (elements.deckModal.classList.contains('flex')) closeDeckModal();
   else if (elements.deckWindow && !elements.deckWindow.classList.contains('hidden')) showDeckList();
@@ -1350,9 +1418,9 @@ function renderUserProfile(session) {
   const name = email || 'Не авторизовано';
   const status = email ? 'Синхронізовано з Supabase' : 'Вхід не виконано';
 
-  [['sidebarAvatar', initials], ['headerAvatar', initials],
-   ['sidebarUserName', name], ['headerUserName', name],
-   ['sidebarUserStatus', status], ['headerUserStatus', status]
+  [['sidebarAvatar', initials], ['accountProfileAvatar', initials],
+   ['sidebarUserName', name], ['accountProfileEmail', name],
+   ['sidebarUserStatus', status]
   ].forEach(([id, value]) => {
     const el = document.getElementById(id);
     if (el) el.textContent = value;
@@ -1429,3 +1497,6 @@ if (auth) {
   showLogin('Не вдалося завантажити модуль входу. Перезавантажте сторінку.');
 }
 refreshIcons();
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('DOMContentLoaded', () => refreshIcons());
+}

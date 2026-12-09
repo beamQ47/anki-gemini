@@ -12,7 +12,7 @@
 # виходи: Render Web Service на платному плані або власний сервер.
 services:
   - type: web
-    name: anki-gemini-api
+    name: anki-ai-workspace
     runtime: python
     plan: free
     # Найближча до України регіон; змінюється на Frankfurt/Paris.

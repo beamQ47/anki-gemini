@@ -17,10 +17,12 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
 
 from dotenv import load_dotenv
+
 load_dotenv(r"E:\learning\projects\anki-telegram-bot\.env")
 
-import db
 from fastapi import HTTPException
+
+import db
 
 ok = fail = 0
 

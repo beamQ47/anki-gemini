@@ -9,18 +9,16 @@
    було 404 на саме такі запити.
 """
 import io
-import json
 import os
 import sys
-import urllib.error
-import urllib.request
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 os.chdir(r"E:\learning\projects\anki-telegram-bot")
 sys.path.insert(0, os.getcwd())
 
-import main  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+
+import main  # noqa: E402
 
 U = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
 L = "6ba7b810-9dad-41d1-80b4-00c04fd430c8"

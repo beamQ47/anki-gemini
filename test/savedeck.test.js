@@ -337,7 +337,7 @@ for (const fn of ['confirmDeckModal', 'openDeckModal', 'canMergeCards', 'deckFie
   // Імітуємо перезавантаження сторінки: новий контекст, той самий
   // localStorage. Це те, що бачить користувач після F5.
   sharedStorage.setItem(
-    'anki-gemini-messages-v1:u1',
+    'anki-ai-workspace-messages-v1:u1',
     JSON.stringify([
       { id: 'm1', role: 'user', type: 'text', content: 'питання після F5', createdAt: 1 },
       { id: 'm2', role: 'assistant', type: 'loading', createdAt: 2 }
@@ -357,7 +357,7 @@ for (const fn of ['confirmDeckModal', 'openDeckModal', 'canMergeCards', 'deckFie
   check('стан loading від ШІ збережено і не зник', afterReload[1].type, 'loading');
 
   console.log('\nБАГ 2 (продовження): чат прив’язаний до акаунта');
-  const otherKey = 'anki-gemini-messages-v1:u2';
+  const otherKey = 'anki-ai-workspace-messages-v1:u2';
   const evalOther = (expr) => vm.runInContext(expr, reloaded.ctx);
   evalOther(`
     window.AnkiAuth = { getSession: () => ({ userId: 'u2' }) };

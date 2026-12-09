@@ -21,8 +21,8 @@ const fakeEl = {
 };
 
 // Справжні елементи профілю — щоб бачити, що в них потрапляє.
-const profileIds = ['sidebarAvatar', 'headerAvatar', 'sidebarUserName', 'headerUserName',
-                    'sidebarUserStatus', 'headerUserStatus'];
+const profileIds = ['sidebarAvatar', 'accountProfileAvatar', 'sidebarUserName', 'accountProfileEmail',
+                    'sidebarUserStatus'];
 const els = new Map();
 profileIds.forEach((id) => els.set(id, { id, textContent: '', value: '', classList: { add: noop, remove: noop, toggle: noop, contains: () => false }, addEventListener: noop, focus: noop, style: {}, dataset: {} }));
 
@@ -89,15 +89,17 @@ const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   console.log('\nПрофіль після входу');
   render({ email: 'zadarko12@gmail.com' });
   check('sidebarUserName = email', els.get('sidebarUserName').textContent, 'zadarko12@gmail.com');
-  check('headerUserName = email', els.get('headerUserName').textContent, 'zadarko12@gmail.com');
+  check('accountProfileEmail = email', els.get('accountProfileEmail').textContent, 'zadarko12@gmail.com');
   check('sidebarAvatar = ZA', els.get('sidebarAvatar').textContent, 'ZA');
-  check('headerAvatar = ZA', els.get('headerAvatar').textContent, 'ZA');
+  check('accountProfileAvatar = ZA', els.get('accountProfileAvatar').textContent, 'ZA');
   check('статус НЕ «Автономний режим»', els.get('sidebarUserStatus').textContent.includes('Автономний'), false);
 
   console.log('\nПрофіль після виходу');
   render(null);
   check('скидається у «Не авторизовано»', els.get('sidebarUserName').textContent, 'Не авторизовано');
   check('аватар скидається', els.get('sidebarAvatar').textContent, '—');
+  check('email у модалці скидається', els.get('accountProfileEmail').textContent, 'Не авторизовано');
+  check('аватар у модалці скидається', els.get('accountProfileAvatar').textContent, '—');
   check('статус скидається', els.get('sidebarUserStatus').textContent, 'Вхід не виконано');
 
   console.log(`\n${ok} passed, ${fail} failed`);

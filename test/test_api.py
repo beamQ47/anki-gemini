@@ -1,10 +1,20 @@
-import sys, io, json, os, sqlite3, tempfile, zipfile
+import io
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import zipfile
+
 # Gemini тут підміняється canned-відповіддю: тест має бути детермінованим.
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
-import main
-from anki_ids import deck_anki_id
 from fastapi.testclient import TestClient
+
+import main
+import api.dependencies as auth_deps
+import api.routes.chat as chat_route
+from anki_ids import deck_anki_id
 
 
 def read_apkg_decks(blob):
@@ -43,12 +53,8 @@ CANNED = {
 async def fake_ai(prompt_text, history_list, file_bytes, mime_type, **kwargs):
     return "```json\n" + json.dumps(CANNED, ensure_ascii=False) + "\n```"
 
-main.ask_ai = fake_ai
-# /api/chat і /api/export-deck тепер закриті токеном: без нього відкритий
-# ендпоїнт витрачав би спільну безкоштовну квоту Gemini. Тест не про
-# авторизацію (її перевіряють test_api_decks.py і test_auth.py), тому
-# підміняємо саму залежність.
-main.app.dependency_overrides[main.current_user_id] = lambda: "11111111-1111-4111-8111-111111111111"
+chat_route.ask_ai = fake_ai
+main.app.dependency_overrides[auth_deps.current_user_id] = lambda: "11111111-1111-4111-8111-111111111111"
 
 ok = fail = 0
 def check(label, got, want):
@@ -62,7 +68,7 @@ with TestClient(main.app) as c:
     r = c.post("/api/chat", data={"message": "зроби картки", "history": "[]"})
     check("статус", r.status_code, 200)
     data = r.json()
-    check("ключі — відповідь", sorted(data.keys()), ["cards", "model", "reply"])
+    check("ключі — відповідь", sorted(data.keys()), ["cards", "job_id", "model", "model_used", "reply", "thoughts"])
     m = data["model"]
     check("model.deck_name", m["deck_name"], CANNED["deck_name"])
     check("model.field_names", m["field_names"], CANNED["model"]["fields"])
@@ -123,6 +129,33 @@ check("картки нащадків у файлі", sorted(sub_cards.items()),
                deck_anki_id("22222222-2222-4222-8222-222222222222")),
               ("44444444-4444-4444-8444-444444444444",
                deck_anki_id("33333333-3333-4333-8333-333333333333"))]))
+
+with TestClient(main.app) as c_chain:
+    r_get = c_chain.get("/api/system/model-chain")
+    check("model-chain GET 200", r_get.status_code, 200)
+    default_models = r_get.json()["models"]
+    check("model-chain default length >= 1", len(default_models) >= 1, True)
+
+    reversed_payload = [
+        {"name": m["name"], "enabled": idx != 0}
+        for idx, m in enumerate(reversed(default_models))
+    ]
+    if not any(m["enabled"] for m in reversed_payload):
+        reversed_payload[0]["enabled"] = True
+    r_put = c_chain.put("/api/system/model-chain", json={"models": reversed_payload})
+    check("model-chain PUT 200", r_put.status_code, 200)
+    check("model-chain PUT is_custom", r_put.json()["is_custom"], True)
+    check("model-chain PUT order", r_put.json()["models"][0]["name"], reversed_payload[0]["name"])
+
+    r_bad = c_chain.put(
+        "/api/system/model-chain",
+        json={"models": [{"name": m["name"], "enabled": False} for m in default_models]},
+    )
+    check("model-chain PUT all-disabled 422", r_bad.status_code, 422)
+
+    r_del = c_chain.delete("/api/system/model-chain")
+    check("model-chain DELETE 200", r_del.status_code, 200)
+    check("model-chain DELETE resets is_custom", r_del.json()["is_custom"], False)
 
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

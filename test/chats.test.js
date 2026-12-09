@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const MSG_KEY = 'anki-gemini-messages-v1';
+const MSG_KEY = 'anki-ai-workspace-messages-v1';
 const SESSION_KEY = 'anki.auth.session';
 const USER_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const USER_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

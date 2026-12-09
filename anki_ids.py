@@ -61,7 +61,7 @@ def stable_anki_id(uuid_value: str, salt: str) -> int:
     для одного UUID, а колоди з однаковими назвами не зливаються.
     """
     canonical = normalize_uuid(uuid_value)
-    digest = hashlib.sha256(f"{salt}:{canonical}".encode("utf-8")).digest()
+    digest = hashlib.sha256(f"{salt}:{canonical}".encode()).digest()
     return _ID_MIN + (int.from_bytes(digest[:8], "big") % _ID_SPAN)
 
 
@@ -86,22 +86,30 @@ def canonical_model_id(
     field_names: list[str],
     style_name: str | None = None,
     css: str | None = None,
+    front_html: str | None = None,
+    back_html: str | None = None,
 ) -> int:
-    """Стабільний ID моделі на основі списку полів та стилю.
+    """Стабільний ID моделі на основі списку полів, стилю та версії оформлення.
 
-    Колоди з однаковими полями та стилем ділять один model_id в Anki,
-    що усуває дублювання стилів і створення зайвих моделей при кожному експорті.
+    Колоди з однаковими полями та оформленням ділять один model_id в Anki,
+    а зміна css/front_html/back_html дає новий ID, щоб Anki Desktop оновив Note Type при імпорті.
     """
     clean_fields = [f.strip().lower() for f in (field_names or []) if f and f.strip()]
     fields_key = ":".join(clean_fields)
 
     clean_style = (style_name or "").strip().lower()
-    if not clean_style and css:
-        css_sig = hashlib.sha256(css.strip().encode("utf-8")).hexdigest()[:8]
-        clean_style = f"css_{css_sig}"
+    design_parts = "\n".join(
+        p.strip() for p in (css or "", front_html or "", back_html or "") if p and p.strip()
+    )
+    design_sig = hashlib.sha256(design_parts.encode("utf-8")).hexdigest()[:8] if design_parts else ""
+
+    if not clean_style and design_sig:
+        clean_style = f"css_{design_sig}"
 
     sig = f"canonical:{fields_key}:{clean_style or 'default'}"
-    digest = hashlib.sha256(f"model:{sig}".encode("utf-8")).digest()
+    if design_sig and not clean_style.startswith("css_"):
+        sig = f"{sig}:{design_sig}"
+    digest = hashlib.sha256(f"model:{sig}".encode()).digest()
     return _ID_MIN + (int.from_bytes(digest[:8], "big") % _ID_SPAN)
 
 
@@ -112,7 +120,7 @@ def canonical_model_name(
 ) -> str:
     """Зрозуміла і стабільна назва моделі для Anki.
 
-    Наприклад: 'AnkiBot - Неон [3 поля]' або 'AnkiBot - Стандарт [2 поля]'.
+    Наприклад: 'Anki AI Workspace - Неон [3 поля]' або 'Anki AI Workspace - Стандарт [2 поля]'.
     """
     clean_fields = [f.strip() for f in (field_names or []) if f and f.strip()]
     count_label = f"[{len(clean_fields)} полів]" if clean_fields else ""
@@ -128,7 +136,7 @@ def canonical_model_name(
     else:
         style_label = "Стандарт"
 
-    return f"AnkiBot - {style_label} {count_label}".strip()
+    return f"Anki AI Workspace - {style_label} {count_label}".strip()
 
 
 def note_guid(note_uuid: str) -> str:
@@ -139,3 +147,15 @@ def note_guid(note_uuid: str) -> str:
     гарантує UNIQUE (deck_id, guid) у схемі БД.
     """
     return normalize_uuid(note_uuid)
+
+
+def sanitize_field_names(names: list[str]) -> list[str]:
+    """Прибирає порожні і дубльовані імена, зберігає порядок."""
+    cleaned, seen = [], set()
+    for raw in names or []:
+        name = re.sub(r"[<>{}\[\]#\"']", "", str(raw)).strip()
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        cleaned.append(name)
+    return cleaned

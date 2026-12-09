@@ -18,6 +18,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
 
 from dotenv import load_dotenv
+
 load_dotenv(r"E:\learning\projects\anki-telegram-bot\.env")
 
 ok = fail = 0

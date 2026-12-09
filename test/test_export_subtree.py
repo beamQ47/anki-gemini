@@ -35,9 +35,10 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
 
 import genanki
-from anki_ids import deck_anki_id, model_anki_id
-from main import (DeckExportRequest, anki_deck_path, build_anki_deck,
-                  build_subtree_package)
+
+from anki_ids import deck_anki_id
+from api.schemas import DeckExportRequest
+from services.anki_export import build_anki_deck, build_subtree_package
 
 ok = fail = 0
 

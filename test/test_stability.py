@@ -20,7 +20,8 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 sys.path.insert(0, r"E:\learning\projects\anki-telegram-bot")
 
 import genanki
-from main import build_anki_deck
+
+from services.anki_export import build_anki_deck
 
 ok = fail = 0
 def check(label, got, want):
