@@ -215,7 +215,11 @@ export function Sidebar({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            <div className="hidden group-hover:flex items-center gap-0.5">
+            <div
+              className={`${
+                isSelected ? 'flex' : 'hidden'
+              } sm:hidden sm:group-hover:flex items-center gap-0.5`}
+            >
               <button
                 type="button"
                 title={t('sidebar.addSubdeck')}
@@ -267,7 +271,11 @@ export function Sidebar({
               </button>
             </div>
 
-            <span className="group-hover:hidden font-mono text-[11px] text-[#71717A] dark:text-[#7B808A] tabular-nums pr-1">
+            <span
+              className={`${
+                isSelected ? 'hidden sm:inline sm:group-hover:hidden' : 'group-hover:hidden'
+              } font-mono text-[11px] text-[#71717A] dark:text-[#7B808A] tabular-nums pr-1`}
+            >
               {count}
             </span>
           </div>
@@ -306,7 +314,7 @@ export function Sidebar({
         className={`${
           isPhoneFrame
             ? 'absolute inset-y-0 left-0 z-40 h-full w-[280px] shadow-2xl'
-            : 'fixed lg:static inset-y-0 left-0 z-40 w-[276px] h-full'
+            : 'fixed lg:static inset-y-0 left-0 z-40 w-[276px] max-w-[85vw] h-[100dvh] lg:h-full'
         } shrink-0 flex flex-col bg-[#F2F2EE] dark:bg-[#191A1C] border-r border-black/[0.07] dark:border-white/[0.06]`}
       >
         {/* Top brand row */}
@@ -436,7 +444,7 @@ export function Sidebar({
               placeholder={
                 activeTab === 'decks' ? t('sidebar.searchDecks') : t('sidebar.searchChats')
               }
-              className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-black/[0.04] dark:bg-white/[0.04] text-[#18181B] dark:text-[#E8EAED] placeholder:text-[#71717A] dark:placeholder:text-[#7B808A] rounded-lg border border-transparent focus:border-[#2563EB]/40 dark:focus:border-[#8AB4F8]/40 focus:bg-white dark:focus:bg-[#202124] focus:outline-none transition-colors"
+              className="w-full pl-8 pr-2.5 py-1.5 text-[16px] sm:text-xs bg-black/[0.04] dark:bg-white/[0.04] text-[#18181B] dark:text-[#E8EAED] placeholder:text-[#71717A] dark:placeholder:text-[#7B808A] rounded-lg border border-transparent focus:border-[#2563EB]/40 dark:focus:border-[#8AB4F8]/40 focus:bg-white dark:focus:bg-[#202124] focus:outline-none transition-colors"
             />
           </div>
         </div>
@@ -445,7 +453,7 @@ export function Sidebar({
         {activeTab === 'decks' ? (
           <nav
             aria-label={t('sidebar.deckTreeAria')}
-            className="flex-1 overflow-y-auto px-2 pb-4 space-y-0.5"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 pb-4 space-y-0.5"
           >
             {filteredFlatDecks ? (
               filteredFlatDecks.length > 0 ? (
@@ -476,7 +484,7 @@ export function Sidebar({
         ) : (
           <nav
             aria-label={t('sidebar.chatHistoryAria')}
-            className="flex-1 overflow-y-auto px-2 pb-4 space-y-1"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 pb-4 space-y-1"
           >
             {filteredChats.length === 0 ? (
               <p className="px-3 py-6 text-xs text-center text-[#71717A] dark:text-[#7B808A]">
@@ -528,7 +536,7 @@ export function Sidebar({
                           e.stopPropagation();
                           onRequestDeleteChat(chat);
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-1 text-[#71717A] hover:text-red-500 rounded transition-opacity shrink-0"
+                        className="opacity-75 sm:opacity-0 sm:group-hover:opacity-100 p-1 text-[#71717A] hover:text-red-500 rounded transition-opacity shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -541,7 +549,7 @@ export function Sidebar({
         )}
 
         {/* Single quiet user footer opening Account Settings */}
-        <div className="p-2.5 border-t border-black/[0.07] dark:border-white/[0.06] shrink-0">
+        <div className="p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:pb-2.5 border-t border-black/[0.07] dark:border-white/[0.06] shrink-0">
           <button
             type="button"
             onClick={onOpenAccountSettings}

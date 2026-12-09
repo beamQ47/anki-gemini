@@ -124,7 +124,7 @@ export function StylesModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl bg-[#F9F9F7] dark:bg-[#191A1D] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+        className="w-full max-w-2xl bg-[#F9F9F7] dark:bg-[#191A1D] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88dvh]"
       >
         <div className="px-6 py-4 border-b border-black/[0.07] dark:border-white/[0.07] flex items-center justify-between gap-4 shrink-0">
           <div>
@@ -163,7 +163,7 @@ export function StylesModal({
         </div>
 
         {editingId ? (
-          <form onSubmit={handleSaveEditor} className="p-6 space-y-4 overflow-y-auto">
+          <form onSubmit={handleSaveEditor} className="p-6 space-y-4 overflow-y-auto overscroll-contain">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-[#52525B] dark:text-[#9AA0A6]">
@@ -299,7 +299,7 @@ export function StylesModal({
             </div>
           </form>
         ) : (
-          <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5 overflow-y-auto">
+          <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5 overflow-y-auto overscroll-contain">
             {styles.map((style) => {
               const active = style.id === selectedStyleId;
               return (
@@ -677,7 +677,7 @@ export function ProcessDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
           {providers && (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="text-[#71717A] dark:text-[#8E929B] mr-1">{t('process.apiKeys')}</span>

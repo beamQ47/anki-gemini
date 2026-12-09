@@ -219,7 +219,9 @@ export function LoginScreen({
   return (
     <div
       className={`relative w-full flex flex-col justify-between bg-[#F9F9F7] dark:bg-[#131314] text-[#18181B] dark:text-[#E8EAED] ${
-        isPhoneFrame ? 'h-full overflow-y-auto px-5 py-5' : 'min-h-full flex-1 px-6 py-6'
+        isPhoneFrame
+          ? 'h-full overflow-y-auto px-5 py-5'
+          : 'h-full flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6'
       }`}
     >
       {/* Top minimal bar */}
@@ -391,7 +393,7 @@ export function LoginScreen({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder={t('auth.namePlaceholder')}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-[#1E1F23] border border-black/[0.1] dark:border-white/[0.09] rounded-xl text-[#18181B] dark:text-[#F1F3F4] placeholder:text-[#8A8F98] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#8AB4F8] transition-colors"
+                  className="w-full px-3.5 py-2.5 text-[16px] sm:text-sm bg-white dark:bg-[#1E1F23] border border-black/[0.1] dark:border-white/[0.09] rounded-xl text-[#18181B] dark:text-[#F1F3F4] placeholder:text-[#8A8F98] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#8AB4F8] transition-colors"
                 />
               </div>
             )}
@@ -411,7 +413,7 @@ export function LoginScreen({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-[#1E1F23] border border-black/[0.1] dark:border-white/[0.09] rounded-xl text-[#18181B] dark:text-[#F1F3F4] placeholder:text-[#8A8F98] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#8AB4F8] transition-colors"
+                  className="w-full px-3.5 py-2.5 text-[16px] sm:text-sm bg-white dark:bg-[#1E1F23] border border-black/[0.1] dark:border-white/[0.09] rounded-xl text-[#18181B] dark:text-[#F1F3F4] placeholder:text-[#8A8F98] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#8AB4F8] transition-colors"
                 />
               </div>
             )}
@@ -444,7 +446,7 @@ export function LoginScreen({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={t('auth.passwordPlaceholder')}
-                    className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white dark:bg-[#1E1F23] border border-black/[0.1] dark:border-white/[0.09] rounded-xl text-[#18181B] dark:text-[#F1F3F4] placeholder:text-[#8A8F98] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#8AB4F8] transition-colors"
+                    className="w-full pl-3.5 pr-10 py-2.5 text-[16px] sm:text-sm bg-white dark:bg-[#1E1F23] border border-black/[0.1] dark:border-white/[0.09] rounded-xl text-[#18181B] dark:text-[#F1F3F4] placeholder:text-[#8A8F98] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#8AB4F8] transition-colors"
                   />
                   <button
                     type="button"
@@ -477,7 +479,7 @@ export function LoginScreen({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder={t('auth.confirmPasswordPlaceholder')}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-[#1E1F23] border border-black/[0.1] dark:border-white/[0.09] rounded-xl text-[#18181B] dark:text-[#F1F3F4] placeholder:text-[#8A8F98] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#8AB4F8] transition-colors"
+                  className="w-full px-3.5 py-2.5 text-[16px] sm:text-sm bg-white dark:bg-[#1E1F23] border border-black/[0.1] dark:border-white/[0.09] rounded-xl text-[#18181B] dark:text-[#F1F3F4] placeholder:text-[#8A8F98] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#8AB4F8] transition-colors"
                 />
               </div>
             )}

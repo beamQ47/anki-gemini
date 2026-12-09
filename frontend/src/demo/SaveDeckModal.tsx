@@ -243,7 +243,7 @@ export function SaveDeckModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl bg-[#F9F9F7] dark:bg-[#191A1D] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[84vh]"
+        className="w-full max-w-xl bg-[#F9F9F7] dark:bg-[#191A1D] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[86dvh]"
       >
         <div className="px-6 py-4 border-b border-black/[0.07] dark:border-white/[0.07] flex items-center justify-between gap-4">
           <div>
@@ -265,7 +265,7 @@ export function SaveDeckModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-3.5 overflow-y-auto">
+        <div className="p-5 space-y-3.5 overflow-y-auto overscroll-contain">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[200px]">
               <Search

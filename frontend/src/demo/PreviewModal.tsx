@@ -120,7 +120,7 @@ export function PreviewModal({
         aria-modal="true"
         aria-label={t('preview.title')}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-[#F9F9F7] dark:bg-[#191A1D] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-[#F9F9F7] dark:bg-[#191A1D] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-black/[0.07] dark:border-white/[0.07] flex items-center justify-between gap-4 shrink-0 relative z-10 bg-[#F9F9F7] dark:bg-[#191A1D]">
           <div className="flex items-center gap-2 text-sm">
@@ -185,7 +185,7 @@ export function PreviewModal({
                 }`}
               >
                 <Sun className="w-3 h-3" aria-hidden="true" />
-                {t('preview.day')}
+                <span className="hidden sm:inline">{t('preview.day')}</span>
               </button>
               <button
                 type="button"
@@ -197,7 +197,7 @@ export function PreviewModal({
                 }`}
               >
                 <Moon className="w-3 h-3" aria-hidden="true" />
-                {t('preview.night')}
+                <span className="hidden sm:inline">{t('preview.night')}</span>
               </button>
             </div>
 
@@ -244,7 +244,7 @@ export function PreviewModal({
               contain: 'layout paint',
               isolation: 'isolate',
             }}
-            className={`deck-preview-scope relative h-[min(520px,62vh)] mx-auto rounded-xl overflow-hidden border bg-white dark:bg-[#202126] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+            className={`deck-preview-scope relative h-[min(520px,58dvh)] sm:h-[min(520px,62dvh)] mx-auto rounded-xl overflow-hidden border bg-white dark:bg-[#202126] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
               deviceMode === 'phone' ? 'w-full max-w-[390px]' : 'w-full'
             } ${
               flipped

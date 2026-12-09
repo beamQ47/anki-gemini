@@ -146,7 +146,9 @@ export default function App() {
   const { lang, t, fc } = useI18n();
   const [isDark, setIsDark] = useState<boolean>(loadInitialTheme);
   const [screen, setScreen] = useState<AppScreen>('checking');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string>('');
   const [userDisplayName, setUserDisplayName] = useState<string>('');
@@ -1464,7 +1466,7 @@ export default function App() {
 
   if (screen === 'checking') {
     return (
-      <div className="h-screen w-full flex items-center justify-center bg-[#F9F9F7] dark:bg-[#131314] text-[#71717A] dark:text-[#8E929B] text-sm">
+      <div className="h-[100dvh] w-full flex items-center justify-center bg-[#F9F9F7] dark:bg-[#131314] text-[#71717A] dark:text-[#8E929B] text-sm">
         {t('app.loading')}
       </div>
     );
@@ -1584,7 +1586,7 @@ export default function App() {
     );
 
   return (
-    <div className="h-screen w-full flex flex-col overflow-hidden bg-[#ECECE8] dark:bg-[#0B0B0D] text-[#18181B] dark:text-[#E8EAED]">
+    <div className="h-[100dvh] w-full flex flex-col overflow-hidden bg-[#ECECE8] dark:bg-[#0B0B0D] text-[#18181B] dark:text-[#E8EAED]">
       {SHOW_DEMO_BAR && null}
 
       <div className="flex-1 min-h-0 flex">
@@ -1739,7 +1741,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-6 right-6 z-50 px-4 py-2.5 text-xs font-medium bg-[#18181B] dark:bg-[#E8EAED] text-white dark:text-[#131314] rounded-xl shadow-lg"
+          className="fixed bottom-20 sm:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-50 px-4 py-2.5 text-xs font-medium text-center sm:text-left bg-[#18181B] dark:bg-[#E8EAED] text-white dark:text-[#131314] rounded-xl shadow-lg"
         >
           {toast}
         </div>

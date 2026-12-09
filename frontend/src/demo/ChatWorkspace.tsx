@@ -138,6 +138,7 @@ export function ChatWorkspace({
   const [attachmentLooksLikeCards, setAttachmentLooksLikeCards] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [styleMenuOpen, setStyleMenuOpen] = useState(false);
   const [deckMenuOpen, setDeckMenuOpen] = useState(false);
   const [expandedCardsMap, setExpandedCardsMap] = useState<Record<string, boolean>>({});
@@ -148,6 +149,7 @@ export function ChatWorkspace({
   const [liveThoughtsOpen, setLiveThoughtsOpen] = useState(true);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const selectedStyle = styles.find((s) => s.id === selectedStyleId);
   const activeTargetStyle = styles.find((s) => s.id === (targetStyleId || selectedStyleId)) ?? styles[0];
@@ -158,6 +160,15 @@ export function ChatWorkspace({
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [activeChat.id, activeChat.messages.length, isGenerating]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    if (input) {
+      el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+    }
+  }, [input]);
 
 function looksLikeReadyCardsText(text: string): boolean {
   const src = text.trim();
@@ -237,13 +248,21 @@ function looksLikeReadyCardsText(text: string): boolean {
 
   const isEmpty = activeChat.messages.length === 0;
   const canSend = Boolean(input.trim() || attachmentLabel);
+  const brainModes = [
+    { id: 'universal', label: t('chat.mode.universal') },
+    { id: 'import', label: t('chat.mode.import') },
+    { id: 'style', label: t('chat.mode.style') },
+    { id: 'deck', label: t('chat.mode.deck') },
+  ] as const;
+  const currentModeLabel =
+    brainModes.find((m) => m.id === brainMode)?.label ?? t('chat.mode.universal');
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full bg-[#F9F9F7] dark:bg-[#131314]">
-      {/* Minimal Gemini/Claude top bar — 56px, zero duplicate profiles */}
+    <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden bg-[#F9F9F7] dark:bg-[#131314]">
+      {/* Minimal Gemini/Claude top bar — 48px mobile, 56px desktop, zero duplicate profiles */}
       <header
-        className={`h-14 ${
-          isPhoneFrame ? 'px-3' : 'px-4 sm:px-6'
+        className={`h-12 sm:h-14 ${
+          isPhoneFrame ? 'px-3' : 'px-3 sm:px-6'
         } flex items-center justify-between gap-2 shrink-0 border-b border-black/[0.05] dark:border-white/[0.05]`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
@@ -263,7 +282,7 @@ function looksLikeReadyCardsText(text: string): boolean {
               type="button"
               onClick={() => setChatMenuOpen((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-sm font-medium text-[#18181B] dark:text-[#E8EAED] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] rounded-lg transition-colors ${
-                isPhoneFrame ? 'max-w-[190px]' : 'max-w-[240px] sm:max-w-[380px]'
+                isPhoneFrame ? 'max-w-[190px]' : 'max-w-[170px] sm:max-w-[360px]'
               }`}
             >
               <span className="truncate">{localizeStoredChatTitle(activeChat.title, lang)}</span>
@@ -277,7 +296,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                   onClick={() => setChatMenuOpen(false)}
                   aria-hidden="true"
                 />
-                <div className="absolute left-0 mt-1.5 w-72 z-30 bg-white dark:bg-[#1E1F22] border border-black/[0.08] dark:border-white/[0.08] rounded-xl shadow-lg py-1.5">
+                <div className="absolute left-0 mt-1.5 w-72 max-w-[calc(100vw-1.5rem)] z-30 bg-white dark:bg-[#1E1F22] border border-black/[0.08] dark:border-white/[0.08] rounded-xl shadow-lg py-1.5">
                   <div className="px-3 py-1.5 text-[11px] font-medium text-[#71717A] dark:text-[#8E929B]">
                     {t('chat.recentChats')}
                   </div>
@@ -312,16 +331,18 @@ function looksLikeReadyCardsText(text: string): boolean {
             type="button"
             onClick={onOpenStylesModal}
             aria-label={t('chat.styles')}
+            title={t('chat.styles')}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#52525B] dark:text-[#B0B5BE] hover:text-[#18181B] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] rounded-lg transition-colors whitespace-nowrap"
           >
             <Palette className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            {!isPhoneFrame && <span>{t('chat.styles')}</span>}
+            {!isPhoneFrame && <span className="hidden sm:inline">{t('chat.styles')}</span>}
           </button>
 
           <button
             type="button"
             onClick={onOpenProcessDrawer}
             aria-label={t('chat.processes')}
+            title={isGenerating ? t('chat.generating') : t('chat.processes')}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               isGenerating
                 ? 'text-[#2563EB] dark:text-[#8AB4F8] bg-[#2563EB]/[0.08] dark:bg-[#8AB4F8]/[0.12]'
@@ -329,7 +350,11 @@ function looksLikeReadyCardsText(text: string): boolean {
             }`}
           >
             <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            {!isPhoneFrame && <span>{isGenerating ? t('chat.generating') : t('chat.processes')}</span>}
+            {!isPhoneFrame && (
+              <span className="hidden sm:inline">
+                {isGenerating ? t('chat.generating') : t('chat.processes')}
+              </span>
+            )}
           </button>
         </div>
       </header>
@@ -337,25 +362,29 @@ function looksLikeReadyCardsText(text: string): boolean {
       {/* Centered reading axis (Claude / Gemini proportions: 820px max) */}
       <div
         ref={scrollRef}
-        className={`flex-1 overflow-y-auto ${isPhoneFrame ? 'px-3.5' : 'px-4 sm:px-6'}`}
+        className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${isPhoneFrame ? 'px-3.5' : 'px-4 sm:px-6'}`}
       >
-        <div className={`max-w-[820px] mx-auto ${isPhoneFrame ? 'py-5' : 'py-8 sm:py-10'}`}>
+        <div
+          className={`max-w-[820px] mx-auto ${
+            isEmpty ? 'min-h-full flex flex-col justify-center ' : ''
+          }${isPhoneFrame ? 'py-4' : 'py-4 sm:py-10'}`}
+        >
           {isEmpty ? (
-            <div className={`${isPhoneFrame ? 'pt-6 pb-4 space-y-6' : 'pt-12 sm:pt-20 pb-8 space-y-10'}`}>
-              <div className="space-y-3 text-center">
+            <div className={`${isPhoneFrame ? 'py-2 space-y-5' : 'py-2 sm:pt-12 sm:pb-8 space-y-5 sm:space-y-10'}`}>
+              <div className="space-y-2 sm:space-y-3 text-center">
                 <h1
                   className={`font-serif font-medium tracking-tight text-[#18181B] dark:text-[#F1F3F4] ${
-                    isPhoneFrame ? 'text-2xl' : 'text-3xl sm:text-4xl'
+                    isPhoneFrame ? 'text-[23px] leading-[1.22]' : 'text-[24px] leading-[1.22] sm:text-4xl'
                   }`}
                 >
                   {t('chat.heroTitle')}
                 </h1>
-                <p className="text-sm text-[#71717A] dark:text-[#9AA0A6] max-w-md mx-auto">
+                <p className="text-[13px] sm:text-sm leading-relaxed text-[#71717A] dark:text-[#9AA0A6] max-w-[320px] sm:max-w-md mx-auto">
                   {t('chat.heroSubtitle')}
                 </p>
               </div>
 
-              <div className={`grid gap-3 ${isPhoneFrame ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'}`}>
+              <div className={`grid gap-2 sm:gap-3 ${isPhoneFrame ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'}`}>
                 {[
                   {
                     title: t('chat.starter1.title'),
@@ -377,12 +406,12 @@ function looksLikeReadyCardsText(text: string): boolean {
                     key={item.title}
                     type="button"
                     onClick={() => onSendMessage(item.prompt)}
-                    className="text-left p-4 rounded-xl bg-white dark:bg-[#1C1D20] border border-black/[0.07] dark:border-white/[0.07] hover:border-black/[0.16] dark:hover:border-white/[0.15] transition-colors space-y-1.5"
+                    className="text-left px-3.5 py-2.5 sm:p-4 rounded-xl bg-white dark:bg-[#1C1D20] border border-black/[0.07] dark:border-white/[0.07] hover:border-black/[0.16] dark:hover:border-white/[0.15] transition-colors space-y-0.5 sm:space-y-1.5"
                   >
-                    <div className="text-sm font-medium text-[#18181B] dark:text-[#E8EAED]">
+                    <div className="text-[13.5px] sm:text-sm font-medium text-[#18181B] dark:text-[#E8EAED]">
                       {item.title}
                     </div>
-                    <div className="text-xs text-[#71717A] dark:text-[#8E929B] leading-relaxed">
+                    <div className="text-xs text-[#71717A] dark:text-[#8E929B] leading-snug sm:leading-relaxed line-clamp-1 sm:line-clamp-none">
                       {item.detail}
                     </div>
                   </button>
@@ -390,12 +419,12 @@ function looksLikeReadyCardsText(text: string): boolean {
               </div>
             </div>
           ) : (
-            <div className="space-y-9">
+            <div className="space-y-6 sm:space-y-9">
               {activeChat.messages.map((msg) => {
                 if (msg.role === 'user') {
                   return (
                     <div key={msg.id} className="flex justify-end">
-                      <div className="max-w-[82%] sm:max-w-[74%] rounded-2xl bg-[#EAEAE5] dark:bg-[#23252A] px-4 py-3 text-[14.5px] leading-relaxed text-[#18181B] dark:text-[#E8EAED] space-y-2">
+                      <div className="max-w-[86%] sm:max-w-[74%] rounded-2xl bg-[#EAEAE5] dark:bg-[#23252A] px-3.5 py-2.5 sm:px-4 sm:py-3 text-[14.5px] leading-relaxed text-[#18181B] dark:text-[#E8EAED] space-y-2 break-words">
                         {msg.attachmentName && (
                           <div className="inline-flex items-center gap-2 text-xs text-[#52525B] dark:text-[#A1A7B3] bg-black/[0.05] dark:bg-white/[0.06] px-2.5 py-1 rounded-lg max-w-full">
                             <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -464,7 +493,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                   <div key={msg.id} className="space-y-5">
                     {/* Calm editorial assistant prose */}
                     <div className="space-y-1.5">
-                      <div className="flex items-center gap-2 text-xs text-[#71717A] dark:text-[#8E929B]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#71717A] dark:text-[#8E929B]">
                         <span className="font-medium text-[#18181B] dark:text-[#E8EAED]">
                           Anki AI Workspace
                         </span>
@@ -537,7 +566,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                                 key={card.id}
                                 type="button"
                                 onClick={() => toggleInlineFlip(card.id)}
-                                className="group text-left rounded-xl p-5 min-h-[148px] flex flex-col justify-between gap-4 bg-white dark:bg-[#1B1C20] border border-black/[0.07] dark:border-white/[0.07] hover:border-[#2563EB]/40 dark:hover:border-[#8AB4F8]/35 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                                className="group text-left rounded-xl p-4 sm:p-5 min-h-[124px] sm:min-h-[148px] flex flex-col justify-between gap-3.5 sm:gap-4 bg-white dark:bg-[#1B1C20] border border-black/[0.07] dark:border-white/[0.07] hover:border-[#2563EB]/40 dark:hover:border-[#8AB4F8]/35 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
                               >
                                 <div className="flex items-center justify-between gap-2 text-[11px] text-[#71717A] dark:text-[#8E929B]">
                                   <span className="tabular-nums truncate">
@@ -616,7 +645,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                         </div>
 
                         {/* Calm inline controls under the card deck */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 pt-1">
                           <div>
                             {hiddenCount > 0 ? (
                               <button
@@ -641,7 +670,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                             ) : null}
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="grid grid-cols-2 w-full sm:w-auto sm:flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() =>
@@ -654,19 +683,19 @@ function looksLikeReadyCardsText(text: string): boolean {
                                   msg.templates
                                 )
                               }
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#18181B] dark:text-[#E8EAED] bg-white dark:bg-[#1E1F22] hover:bg-black/[0.04] dark:hover:bg-[#27292E] border border-black/[0.08] dark:border-white/[0.08] rounded-xl transition-colors whitespace-nowrap"
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#18181B] dark:text-[#E8EAED] bg-white dark:bg-[#1E1F22] hover:bg-black/[0.04] dark:hover:bg-[#27292E] border border-black/[0.08] dark:border-white/[0.08] rounded-xl transition-colors whitespace-nowrap"
                             >
-                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span className="tabular-nums">{t('chat.previewCount', { count: cards.length })}</span>
+                              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate tabular-nums">{t('chat.previewCount', { count: cards.length })}</span>
                             </button>
 
                             <button
                               type="button"
                               onClick={() => onOpenSaveModal(cards)}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#18181B] dark:bg-[#E8EAED] dark:text-[#131314] hover:bg-[#2563EB] dark:hover:bg-white rounded-xl transition-colors whitespace-nowrap"
+                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#18181B] dark:bg-[#E8EAED] dark:text-[#131314] hover:bg-[#2563EB] dark:hover:bg-white rounded-xl transition-colors whitespace-nowrap"
                             >
-                              <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span className="tabular-nums">{t('chat.saveToDeckCount', { count: cards.length })}</span>
+                              <BookmarkPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate tabular-nums">{t('chat.saveToDeckCount', { count: cards.length })}</span>
                             </button>
                           </div>
                         </div>
@@ -763,7 +792,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                                   ? t('chat.styleRolledBackNote')
                                   : t('chat.proposalPreviewNote')}
                             </span>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               {isApplied ? (
                                 <>
                                   <span className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
@@ -886,7 +915,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                                   ? t('chat.deckRolledBackNote')
                                   : t('chat.proposalPreviewNote')}
                             </span>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               {isApplied ? (
                                 <>
                                   <span className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
@@ -1031,7 +1060,13 @@ function looksLikeReadyCardsText(text: string): boolean {
       </div>
 
       {/* Unified Gemini × Claude floating composer aligned on the exact same 820px axis */}
-      <div className={`${isPhoneFrame ? 'px-3 pb-3 pt-1.5' : 'px-4 sm:px-6 pb-4 pt-2'} shrink-0`}>
+      <div
+        className={`${
+          isPhoneFrame
+            ? 'px-3 pb-3 pt-1.5'
+            : 'px-3 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 pt-1.5 sm:pt-2'
+        } shrink-0`}
+      >
         <form
           onSubmit={handleSubmit}
           className="max-w-[820px] mx-auto rounded-2xl bg-white dark:bg-[#1E1F22] border border-black/[0.09] dark:border-white/[0.09] shadow-[0_2px_16px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.28)] focus-within:border-[#2563EB]/50 dark:focus-within:border-[#8AB4F8]/40 transition-colors"
@@ -1095,6 +1130,7 @@ function looksLikeReadyCardsText(text: string): boolean {
           )}
 
           <textarea
+            ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
@@ -1103,7 +1139,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                 handleSubmit();
               }
             }}
-            rows={2}
+            rows={1}
             placeholder={
               brainMode === 'style'
                 ? t('chat.placeholder.style')
@@ -1113,25 +1149,33 @@ function looksLikeReadyCardsText(text: string): boolean {
                     ? t('chat.placeholder.import')
                     : t('chat.placeholder.universal')
             }
-            className="w-full bg-transparent px-4 pt-3.5 pb-2 text-[14.5px] text-[#18181B] dark:text-[#E8EAED] placeholder:text-[#8A8F98] dark:placeholder:text-[#7B808A] focus:outline-none resize-none leading-relaxed"
+            className="w-full bg-transparent px-3.5 sm:px-4 pt-3 pb-1.5 text-[16px] sm:text-[14.5px] min-h-[42px] sm:min-h-[46px] max-h-[140px] overflow-y-auto text-[#18181B] dark:text-[#E8EAED] placeholder:text-[#8A8F98] dark:placeholder:text-[#7B808A] focus:outline-none resize-none leading-relaxed"
           />
 
-          <div className="px-3 pb-2.5 pt-1 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              {/* Compact Brain Mode switcher */}
+          <div className="px-2.5 sm:px-3 pb-2.5 pt-1 flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1">
+              {(brainMode === 'universal' || brainMode === 'import') && (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  title={t('chat.attachTooltip')}
+                  aria-label={t('chat.attachTooltip')}
+                  className="h-8 w-8 sm:w-auto sm:px-2.5 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#52525B] dark:text-[#9AA0A6] hover:text-[#18181B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
+                  {!isPhoneFrame && <span className="hidden sm:inline">{t('chat.file')}</span>}
+                </button>
+              )}
+
+              {/* Desktop 4-tab mode switcher */}
               <div
                 role="tablist"
                 aria-label={t('chat.brainModeAria')}
-                className="inline-flex items-center rounded-lg bg-black/[0.045] dark:bg-white/[0.06] p-0.5 text-[11px]"
+                className={`${
+                  isPhoneFrame ? 'hidden' : 'hidden sm:inline-flex'
+                } items-center rounded-lg bg-black/[0.045] dark:bg-white/[0.06] p-0.5 text-[11px] shrink-0`}
               >
-                {(
-                  [
-                    { id: 'universal', label: t('chat.mode.universal') },
-                    { id: 'import', label: t('chat.mode.import') },
-                    { id: 'style', label: t('chat.mode.style') },
-                    { id: 'deck', label: t('chat.mode.deck') },
-                  ] as const
-                ).map((m) => (
+                {brainModes.map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -1149,26 +1193,79 @@ function looksLikeReadyCardsText(text: string): boolean {
                 ))}
               </div>
 
-              {(brainMode === 'universal' || brainMode === 'import') && (
+              {/* Mobile compact mode dropdown pill */}
+              <div className={`relative shrink-0 ${isPhoneFrame ? 'block' : 'sm:hidden'}`}>
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  title={t('chat.attachTooltip')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#52525B] dark:text-[#9AA0A6] hover:text-[#18181B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-lg transition-colors whitespace-nowrap"
+                  aria-haspopup="listbox"
+                  aria-expanded={modeMenuOpen}
+                  aria-label={t('chat.brainModeAria')}
+                  onClick={() => {
+                    setModeMenuOpen((v) => !v);
+                    setStyleMenuOpen(false);
+                    setDeckMenuOpen(false);
+                  }}
+                  className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.07] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-xs font-medium text-[#18181B] dark:text-[#E8EAED] transition-colors max-w-[130px]"
                 >
-                  <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
-                  {!isPhoneFrame && <span className="hidden sm:inline">{t('chat.file')}</span>}
+                  <Sparkles className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#8AB4F8] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{currentModeLabel}</span>
+                  <ChevronDown className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
                 </button>
-              )}
+
+                {modeMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-20"
+                      onClick={() => setModeMenuOpen(false)}
+                      aria-hidden="true"
+                    />
+                    <div
+                      role="listbox"
+                      aria-label={t('chat.brainModeAria')}
+                      className="absolute left-0 bottom-full mb-2 w-52 max-w-[calc(100vw-2rem)] z-30 bg-white dark:bg-[#23252A] border border-black/[0.08] dark:border-white/[0.08] rounded-xl shadow-lg py-1.5"
+                    >
+                      <div className="px-3 py-1.5 text-[11px] font-medium text-[#71717A] dark:text-[#8E929B]">
+                        {t('chat.brainModeAria')}
+                      </div>
+                      {brainModes.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          role="option"
+                          aria-selected={brainMode === m.id}
+                          onClick={() => {
+                            onChangeBrainMode(m.id);
+                            setModeMenuOpen(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 transition-colors ${
+                            brainMode === m.id
+                              ? 'bg-black/[0.05] dark:bg-white/[0.08] text-[#18181B] dark:text-white font-medium'
+                              : 'text-[#3F3F46] dark:text-[#C4C7CE] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                          }`}
+                        >
+                          <span className="truncate">{m.label}</span>
+                          {brainMode === m.id && (
+                            <Check className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#8AB4F8] shrink-0" aria-hidden="true" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
 
               {/* Style selector (shown in universal, import and style modes) */}
               {(brainMode === 'universal' || brainMode === 'import' || brainMode === 'style') && (
-                <div className="relative">
+                <div className="relative min-w-0">
                   <button
                     type="button"
-                    onClick={() => setStyleMenuOpen((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#52525B] dark:text-[#9AA0A6] hover:text-[#18181B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-lg transition-colors ${
-                      isPhoneFrame ? 'max-w-[155px]' : 'max-w-[210px]'
+                    onClick={() => {
+                      setStyleMenuOpen((v) => !v);
+                      setModeMenuOpen(false);
+                      setDeckMenuOpen(false);
+                    }}
+                    className={`h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 text-xs font-medium text-[#52525B] dark:text-[#9AA0A6] hover:text-[#18181B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-lg transition-colors ${
+                      isPhoneFrame ? 'max-w-[136px]' : 'max-w-[136px] sm:max-w-[210px]'
                     }`}
                   >
                     <Palette className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1187,7 +1284,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                         onClick={() => setStyleMenuOpen(false)}
                         aria-hidden="true"
                       />
-                      <div className="absolute left-0 bottom-full mb-2 w-64 max-h-72 overflow-y-auto z-30 bg-white dark:bg-[#23252A] border border-black/[0.08] dark:border-white/[0.08] rounded-xl shadow-lg py-1.5">
+                      <div className="absolute left-0 bottom-full mb-2 w-64 max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto z-30 bg-white dark:bg-[#23252A] border border-black/[0.08] dark:border-white/[0.08] rounded-xl shadow-lg py-1.5">
                         <div className="px-3 py-1.5 text-[11px] font-medium text-[#71717A] dark:text-[#8E929B]">
                           {brainMode === 'style' ? t('chat.styleMenuEdit') : t('chat.styleMenuNew')}
                         </div>
@@ -1239,12 +1336,16 @@ function looksLikeReadyCardsText(text: string): boolean {
 
               {/* Deck selector (shown in deck mode) */}
               {brainMode === 'deck' && (
-                <div className="relative">
+                <div className="relative min-w-0">
                   <button
                     type="button"
-                    onClick={() => setDeckMenuOpen((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#52525B] dark:text-[#9AA0A6] hover:text-[#18181B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-lg transition-colors ${
-                      isPhoneFrame ? 'max-w-[175px]' : 'max-w-[240px]'
+                    onClick={() => {
+                      setDeckMenuOpen((v) => !v);
+                      setModeMenuOpen(false);
+                      setStyleMenuOpen(false);
+                    }}
+                    className={`h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 text-xs font-medium text-[#52525B] dark:text-[#9AA0A6] hover:text-[#18181B] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-lg transition-colors ${
+                      isPhoneFrame ? 'max-w-[155px]' : 'max-w-[155px] sm:max-w-[240px]'
                     }`}
                   >
                     <Folder className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1263,7 +1364,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                         onClick={() => setDeckMenuOpen(false)}
                         aria-hidden="true"
                       />
-                      <div className="absolute left-0 bottom-full mb-2 w-72 max-h-72 overflow-y-auto z-30 bg-white dark:bg-[#23252A] border border-black/[0.08] dark:border-white/[0.08] rounded-xl shadow-lg py-1.5">
+                      <div className="absolute left-0 bottom-full mb-2 w-72 max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto z-30 bg-white dark:bg-[#23252A] border border-black/[0.08] dark:border-white/[0.08] rounded-xl shadow-lg py-1.5">
                         <div className="px-3 py-1.5 text-[11px] font-medium text-[#71717A] dark:text-[#8E929B]">
                           {t('chat.deckMenuHeader')}
                         </div>
@@ -1321,7 +1422,7 @@ function looksLikeReadyCardsText(text: string): boolean {
           </div>
         </form>
 
-        <p className="max-w-[820px] mx-auto mt-2 text-center text-[11px] text-[#8A8F98] dark:text-[#6E737D]">
+        <p className="hidden sm:block max-w-[820px] mx-auto mt-2 text-center text-[11px] text-[#8A8F98] dark:text-[#6E737D]">
           {t('chat.composerHint', {
             limit: t('common.mb', { n: Math.max(1, Math.round((maxUploadBytes || DEFAULT_MAX_UPLOAD_BYTES) / (1024 * 1024))) }),
           })}
