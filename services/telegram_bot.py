@@ -1,0 +1,381 @@
+"""Telegram-бот для Anki AI Workspace: команди підтримки Stars, статус Pro та сповіщення."""
+
+from __future__ import annotations
+
+import html
+import os
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+import structlog
+
+import db as database
+from services.plans import get_plan_limits
+
+logger = structlog.get_logger(__name__)
+
+DEFAULT_APP_URL = "https://anki-ai-workspace.onrender.com"
+ALLOWED_UPDATES = ["message", "pre_checkout_query"]
+
+BOT_COMMANDS: list[dict[str, str]] = [
+    {"command": "start", "description": "Відкрити Anki AI Workspace і тарифи"},
+    {"command": "status", "description": "Перевірити статус Pro-підписки"},
+    {"command": "paysupport", "description": "Підтримка щодо оплат і підписки"},
+    {"command": "terms", "description": "Умови використання та підписки"},
+    {"command": "help", "description": "Довідка по командах бота"},
+]
+
+
+def _bot_token() -> str:
+    return (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+
+
+def get_app_url() -> str:
+    """Повертає валідний публічний URL веб-застосунку для кнопок бота."""
+    raw = (os.getenv("FRONTEND_APP_URL") or "").strip().rstrip("/")
+    if raw.startswith(("http://", "https://")):
+        return raw
+    return DEFAULT_APP_URL
+
+
+def get_support_contact() -> str:
+    """Повертає контакт підтримки з TELEGRAM_SUPPORT_CONTACT (або порожній рядок)."""
+    return (os.getenv("TELEGRAM_SUPPORT_CONTACT") or "").strip()
+
+
+async def call_telegram_api(
+    method: str,
+    payload: dict[str, Any] | None = None,
+    *,
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    """Викликає метод Telegram Bot API та повертає JSON-відповідь."""
+    token = _bot_token()
+    if not token:
+        raise ValueError("TELEGRAM_BOT_TOKEN не налаштовано")
+
+    url = f"https://api.telegram.org/bot{token}/{method}"
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        resp = await client.post(url, json=payload or {})
+        resp.raise_for_status()
+        data: Any = resp.json()
+        if not isinstance(data, dict) or not data.get("ok"):
+            desc = (
+                data.get("description")
+                if isinstance(data, dict)
+                else "Невідома помилка Telegram Bot API"
+            )
+            raise ValueError(f"Telegram {method} failed: {desc}")
+        return data
+
+
+async def send_message(
+    chat_id: int | str,
+    text: str,
+    *,
+    parse_mode: str = "HTML",
+    reply_markup: dict[str, Any] | None = None,
+    disable_web_page_preview: bool = True,
+) -> bool:
+    """Надсилає повідомлення користувачу в Telegram (best-effort, не кидає винятків)."""
+    if not _bot_token():
+        logger.warning("telegram_bot_send_skipped", reason="missing_token", chat_id=str(chat_id))
+        return False
+
+    body: dict[str, Any] = {
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": parse_mode,
+        "disable_web_page_preview": disable_web_page_preview,
+    }
+    if reply_markup is not None:
+        body["reply_markup"] = reply_markup
+
+    try:
+        await call_telegram_api("sendMessage", body)
+        return True
+    except Exception as exc:
+        logger.warning(
+            "telegram_bot_send_failed",
+            chat_id=str(chat_id),
+            error=str(exc),
+        )
+        return False
+
+
+async def set_webhook(
+    webhook_url: str,
+    secret_token: str,
+    *,
+    drop_pending_updates: bool = False,
+) -> dict[str, Any]:
+    """Реєструє HTTPS webhook для Telegram-бота."""
+    return await call_telegram_api(
+        "setWebhook",
+        {
+            "url": webhook_url,
+            "secret_token": secret_token,
+            "allowed_updates": ALLOWED_UPDATES,
+            "drop_pending_updates": drop_pending_updates,
+        },
+    )
+
+
+async def delete_webhook(*, drop_pending_updates: bool = False) -> dict[str, Any]:
+    """Видаляє поточний webhook Telegram-бота."""
+    return await call_telegram_api(
+        "deleteWebhook",
+        {"drop_pending_updates": drop_pending_updates},
+    )
+
+
+async def get_webhook_info() -> dict[str, Any]:
+    """Повертає інформацію про поточний webhook Telegram-бота."""
+    return await call_telegram_api("getWebhookInfo")
+
+
+async def set_my_commands() -> dict[str, Any]:
+    """Оновлює меню команд бота в Telegram."""
+    return await call_telegram_api("setMyCommands", {"commands": BOT_COMMANDS})
+
+
+async def get_me() -> dict[str, Any]:
+    """Повертає профіль поточного Telegram-бота."""
+    return await call_telegram_api("getMe")
+
+
+def build_open_app_keyboard() -> dict[str, Any]:
+    """Формує inline-клавіатуру з кнопкою переходу у веб-застосунок."""
+    return {
+        "inline_keyboard": [
+            [{"text": "🚀 Відкрити Anki AI Workspace", "url": get_app_url()}],
+        ]
+    }
+
+
+def parse_command(text: str) -> str | None:
+    """Виділяє ім'я slash-команди з тексту повідомлення (або None)."""
+    stripped = text.strip()
+    if not stripped.startswith("/"):
+        return None
+    first_token = stripped.split(maxsplit=1)[0]
+    cmd_part = first_token[1:].split("@", maxsplit=1)[0].strip().lower()
+    return cmd_part or None
+
+
+def _format_date(value: Any) -> str:
+    if isinstance(value, datetime):
+        dt = value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
+        return dt.strftime("%d.%m.%Y")
+    if isinstance(value, str) and value.strip():
+        try:
+            dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            dt_utc = dt.astimezone(UTC) if dt.tzinfo else dt.replace(tzinfo=UTC)
+            return dt_utc.strftime("%d.%m.%Y")
+        except ValueError:
+            return html.escape(value.strip())
+    return "—"
+
+
+def _render_start_text() -> str:
+    free = get_plan_limits("free")
+    pro = get_plan_limits("pro")
+    return (
+        "<b>Вітаємо в Anki AI Workspace!</b> 🃏\n\n"
+        "Цей бот допомагає оформлювати та контролювати підписку "
+        "<b>Anki AI Workspace Pro</b> за <b>Telegram Stars</b>.\n\n"
+        "<b>Порівняння тарифів:</b>\n"
+        f"• <b>Free</b> — {free.monthly_generations} генерацій/міс, файли до {free.max_upload_mb} МБ\n"
+        f"• <b>Pro</b> — {pro.monthly_generations} генерацій/міс, файли до {pro.max_upload_mb} МБ "
+        f"({pro.stars_monthly} ⭐ / 30 днів)\n\n"
+        "<b>Як оформити Pro:</b>\n"
+        "1. Відкрийте веб-застосунок кнопкою нижче та увійдіть в акаунт.\n"
+        "2. Перейдіть у <b>Профіль → Підписка</b> і виберіть оплату через <b>Telegram Stars</b>.\n"
+        "3. Після оплати Pro активується миттєво, а ваш Telegram прив'яжеться автоматично.\n\n"
+        "Доступні команди: /status, /paysupport, /terms, /help"
+    )
+
+
+def _render_help_text() -> str:
+    return (
+        "<b>Довідка по командах бота</b>\n\n"
+        "• /start — головне меню, тарифи та кнопка входу в застосунок\n"
+        "• /status — перевірити поточний статус Pro-підписки\n"
+        "• /paysupport — підтримка щодо оплат, автопродовження і повернень\n"
+        "• /terms — умови використання та підписки Telegram Stars\n"
+        "• /help — показати цю довідку"
+    )
+
+
+def _render_paysupport_text() -> str:
+    contact = get_support_contact()
+    app_url = html.escape(get_app_url())
+    contact_line = (
+        f"• Контакт підтримки: <b>{html.escape(contact)}</b>\n"
+        if contact
+        else f"• Веб-застосунок: {app_url}\n"
+    )
+    return (
+        "<b>Підтримка щодо оплат (Telegram Stars)</b>\n\n"
+        "<b>Керування автопродовженням:</b>\n"
+        "Вимкнути автопродовження можна будь-коли у веб-застосунку "
+        "(<b>Профіль → Підписка → Скасувати підписку</b>) або в налаштуваннях підписок Telegram. "
+        "Доступ до Pro зберігається до кінця оплаченого періоду.\n\n"
+        "<b>Якщо виникла проблема з оплатою або потрібне повернення:</b>\n"
+        "Підготуйте email вашого акаунта в Anki AI Workspace та ID транзакції Telegram Stars.\n"
+        f"{contact_line}"
+        "\nПереглянути умови підписки: /terms"
+    )
+
+
+def _render_terms_text() -> str:
+    pro = get_plan_limits("pro")
+    return (
+        "<b>Умови використання та підписки Pro</b>\n\n"
+        f"• <b>Вартість:</b> {pro.stars_monthly} Telegram Stars за кожні 30 днів.\n"
+        "• <b>Автопродовження:</b> підписка подовжується автоматично щомісяця (кожні 30 днів) "
+        "до моменту скасування.\n"
+        f"• <b>Можливості Pro:</b> {pro.monthly_generations} AI-генерацій на білінговий цикл "
+        f"та завантаження файлів до {pro.max_upload_mb} МБ.\n"
+        "• <b>Активація:</b> миттєво після підтвердження платежу в Telegram.\n"
+        "• <b>Скасування:</b> при вимкненні автопродовження наступне списання не відбудеться, "
+        "а Pro діятиме до завершення оплаченого періоду.\n"
+        "• <b>Повернення та спірні питання:</b> див. /paysupport."
+    )
+
+
+async def _render_status_text(tg_user_id: str) -> str:
+    if not tg_user_id or not database.is_db_configured():
+        return (
+            "<b>Статус підписки</b>\n\n"
+            "Зараз не вдалося перевірити прив'язаний акаунт.\n"
+            "Відкрийте веб-застосунок кнопкою нижче, щоб переглянути тариф у розділі "
+            "<b>Профіль → Підписка</b>."
+        )
+
+    user_id = await database.find_user_id_by_provider_link("telegram_stars", tg_user_id)
+    if not user_id:
+        return (
+            "<b>Статус підписки</b>\n\n"
+            "Ваш Telegram ще не прив'язаний до акаунта Anki AI Workspace.\n"
+            "Відкрийте веб-застосунок та оформіть оплату Pro через <b>Telegram Stars</b> — "
+            "після першого платежу прив'язка виконається автоматично."
+        )
+
+    from services.billing import get_effective_subscription
+
+    sub = await get_effective_subscription(user_id)
+    plan = str(sub.get("plan") or "free")
+    status = str(sub.get("status") or "active")
+    cancel_at_end = bool(sub.get("cancelAtPeriodEnd"))
+    period_end_str = _format_date(sub.get("currentPeriodEnd"))
+
+    if plan == "pro":
+        renewal_note = (
+            "Автопродовження <b>вимкнено</b> (доступ діє до завершення періоду)."
+            if cancel_at_end
+            else "Автопродовження <b>активне</b>."
+        )
+        return (
+            "<b>Статус підписки: Pro ✅</b>\n\n"
+            f"• Стан: <code>{html.escape(status)}</code>\n"
+            f"• Діє до: <b>{period_end_str}</b>\n"
+            f"• {renewal_note}"
+        )
+
+    return (
+        "<b>Статус підписки: Free</b>\n\n"
+        f"• Стан: <code>{html.escape(status)}</code>\n"
+        "Активної Pro-підписки зараз немає. Ви можете поновити Pro у веб-застосунку."
+    )
+
+
+async def handle_bot_message(message: dict[str, Any]) -> dict[str, Any]:
+    """Обробляє текстові повідомлення та команди Telegram-бота."""
+    chat = message.get("chat")
+    if not isinstance(chat, dict):
+        return {"ok": True, "ignored": True}
+
+    chat_id = chat.get("id")
+    chat_type = str(chat.get("type") or "private")
+    raw_text = message.get("text")
+    text = raw_text.strip() if isinstance(raw_text, str) else ""
+
+    if not chat_id or not text:
+        return {"ok": True, "ignored": True}
+
+    from_user = message.get("from")
+    tg_user_id = (
+        str(from_user.get("id") or "") if isinstance(from_user, dict) else ""
+    )
+
+    cmd = parse_command(text)
+    if cmd == "start":
+        await send_message(
+            chat_id,
+            _render_start_text(),
+            reply_markup=build_open_app_keyboard(),
+        )
+        return {"ok": True, "type": "command", "command": "start"}
+
+    if cmd == "help":
+        await send_message(
+            chat_id,
+            _render_help_text(),
+            reply_markup=build_open_app_keyboard(),
+        )
+        return {"ok": True, "type": "command", "command": "help"}
+
+    if cmd == "paysupport":
+        await send_message(chat_id, _render_paysupport_text())
+        return {"ok": True, "type": "command", "command": "paysupport"}
+
+    if cmd == "terms":
+        await send_message(chat_id, _render_terms_text())
+        return {"ok": True, "type": "command", "command": "terms"}
+
+    if cmd == "status":
+        status_text = await _render_status_text(tg_user_id)
+        await send_message(
+            chat_id,
+            status_text,
+            reply_markup=build_open_app_keyboard(),
+        )
+        return {"ok": True, "type": "command", "command": "status"}
+
+    if chat_type == "private":
+        await send_message(
+            chat_id,
+            "Скористайтеся командами /start, /status, /paysupport або /terms, "
+            "або відкрийте веб-застосунок кнопкою нижче.",
+            reply_markup=build_open_app_keyboard(),
+        )
+        return {"ok": True, "type": "fallback"}
+
+    return {"ok": True, "ignored": True}
+
+
+async def notify_payment_success(chat_id: int | str, period_end: datetime) -> bool:
+    """Надсилає користувачу підтвердження активації Pro після оплати Stars."""
+    period_str = _format_date(period_end)
+    text = (
+        "<b>Оплата успішна! Pro активовано ✅</b>\n\n"
+        f"Підписка <b>Anki AI Workspace Pro</b> активна до <b>{period_str}</b>.\n"
+        "Повертайтеся в застосунок, щоб користуватися збільшеними лімітами."
+    )
+    return await send_message(
+        chat_id,
+        text,
+        reply_markup=build_open_app_keyboard(),
+    )
+
+
+async def notify_payment_refunded(chat_id: int | str) -> bool:
+    """Сповіщає користувача про повернення Stars та переведення тарифу на Free."""
+    text = (
+        "<b>Платіж повернено</b>\n\n"
+        "Оплату Telegram Stars повернено, а тариф акаунта переведено на <b>Free</b>.\n"
+        "Якщо маєте запитання, скористайтеся командою /paysupport."
+    )
+    return await send_message(chat_id, text)

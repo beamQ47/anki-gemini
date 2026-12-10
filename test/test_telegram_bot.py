@@ -1,0 +1,479 @@
+"""Автотести команд Telegram-бота, сповіщень про оплату та перевірки webhook-секрету."""
+
+from __future__ import annotations
+
+import os
+import sys
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import db as database
+import main
+from services import telegram_bot
+from services.payments.signing import sign_state
+
+TEST_USER_ID = "11111111-1111-4111-8111-111111111111"
+
+
+class _FakeBillingStore:
+    """Мінімальний in-memory замінник Postgres-функцій білінгу для тестів бота."""
+
+    def __init__(self) -> None:
+        self.subscriptions: dict[str, dict[str, Any]] = {}
+        self.payment_events: set[tuple[str, str]] = set()
+        self.provider_links: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(database, "is_db_configured", lambda: True)
+        monkeypatch.setattr(database, "get_subscription", self.get_subscription)
+        monkeypatch.setattr(database, "upsert_subscription", self.upsert_subscription)
+        monkeypatch.setattr(
+            database,
+            "set_subscription_cancel_at_period_end",
+            self.set_subscription_cancel_at_period_end,
+        )
+        monkeypatch.setattr(database, "record_payment_event", self.record_payment_event)
+        monkeypatch.setattr(database, "upsert_provider_link", self.upsert_provider_link)
+        monkeypatch.setattr(
+            database,
+            "find_user_id_by_provider_link",
+            self.find_user_id_by_provider_link,
+        )
+
+    async def get_subscription(self, user_id: str) -> dict[str, Any] | None:
+        return self.subscriptions.get(user_id)
+
+    async def upsert_subscription(
+        self,
+        user_id: str,
+        *,
+        plan: str,
+        status: str,
+        billing_cycle: str | None = None,
+        provider: str | None = None,
+        provider_customer_id: str | None = None,
+        provider_subscription_id: str | None = None,
+        current_period_start: datetime | None = None,
+        current_period_end: datetime | None = None,
+        cancel_at_period_end: bool = False,
+    ) -> dict[str, Any]:
+        prev = self.subscriptions.get(user_id, {})
+        record = {
+            "userId": user_id,
+            "plan": plan,
+            "status": status,
+            "billingCycle": billing_cycle,
+            "provider": provider,
+            "providerCustomerId": provider_customer_id or prev.get("providerCustomerId"),
+            "providerSubscriptionId": provider_subscription_id or prev.get("providerSubscriptionId"),
+            "currentPeriodStart": current_period_start,
+            "currentPeriodEnd": current_period_end,
+            "cancelAtPeriodEnd": cancel_at_period_end,
+        }
+        self.subscriptions[user_id] = record
+        return record
+
+    async def set_subscription_cancel_at_period_end(
+        self,
+        user_id: str,
+        cancel: bool,
+    ) -> dict[str, Any] | None:
+        rec = self.subscriptions.get(user_id)
+        if not rec:
+            return None
+        rec["cancelAtPeriodEnd"] = cancel
+        if cancel and rec["status"] == "active":
+            rec["status"] = "canceled"
+        return rec
+
+    async def record_payment_event(
+        self,
+        provider: str,
+        provider_event_id: str,
+        event_type: str,
+        payload: dict[str, Any],
+        user_id: str | None = None,
+    ) -> bool:
+        key = (provider, provider_event_id)
+        if key in self.payment_events:
+            return False
+        self.payment_events.add(key)
+        return True
+
+    async def upsert_provider_link(
+        self,
+        user_id: str,
+        provider: str,
+        external_user_id: str,
+        external_email: str | None = None,
+        external_username: str | None = None,
+    ) -> None:
+        self.provider_links[(user_id, provider)] = {
+            "userId": user_id,
+            "provider": provider,
+            "externalUserId": str(external_user_id),
+            "externalEmail": external_email,
+            "externalUsername": external_username,
+        }
+
+    async def find_user_id_by_provider_link(
+        self,
+        provider: str,
+        external_user_id: str,
+    ) -> str | None:
+        for (uid, prov), link in self.provider_links.items():
+            if prov == provider and link["externalUserId"] == str(external_user_id):
+                return uid
+        return None
+
+
+def _capture_sent_messages(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    sent: list[dict[str, Any]] = []
+
+    async def fake_send_message(
+        chat_id: int | str,
+        text: str,
+        *,
+        parse_mode: str = "HTML",
+        reply_markup: dict[str, Any] | None = None,
+        disable_web_page_preview: bool = True,
+    ) -> bool:
+        sent.append(
+            {
+                "chat_id": chat_id,
+                "text": text,
+                "parse_mode": parse_mode,
+                "reply_markup": reply_markup,
+                "disable_web_page_preview": disable_web_page_preview,
+            }
+        )
+        return True
+
+    monkeypatch.setattr(telegram_bot, "send_message", fake_send_message)
+    return sent
+
+
+def _post_update(
+    client: TestClient,
+    payload: dict[str, Any],
+    *,
+    secret: str = "tg_secret_bot",
+):
+    return client.post(
+        "/api/billing/webhooks/telegram",
+        json=payload,
+        headers={"X-Telegram-Bot-Api-Secret-Token": secret},
+    )
+
+
+def test_bot_webhook_rejects_invalid_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    with TestClient(main.app) as client:
+        resp = _post_update(client, {"update_id": 100}, secret="wrong_secret")
+        assert resp.status_code == 401
+
+
+def test_bot_start_and_help_commands(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    monkeypatch.setenv("FRONTEND_APP_URL", "https://example.com/app/")
+    sent = _capture_sent_messages(monkeypatch)
+
+    with TestClient(main.app) as client:
+        r_start = _post_update(
+            client,
+            {
+                "update_id": 101,
+                "message": {
+                    "chat": {"id": 555001, "type": "private"},
+                    "from": {"id": 555001, "username": "alice"},
+                    "text": "/start",
+                },
+            },
+        )
+        assert r_start.status_code == 200
+        assert r_start.json() == {"ok": True, "type": "command", "command": "start"}
+
+        r_start_mention = _post_update(
+            client,
+            {
+                "update_id": 102,
+                "message": {
+                    "chat": {"id": 555001, "type": "private"},
+                    "from": {"id": 555001, "username": "alice"},
+                    "text": "/start@AnkiWorkspaceBot ref_42",
+                },
+            },
+        )
+        assert r_start_mention.status_code == 200
+        assert r_start_mention.json()["command"] == "start"
+
+        r_help = _post_update(
+            client,
+            {
+                "update_id": 103,
+                "message": {
+                    "chat": {"id": 555001, "type": "private"},
+                    "from": {"id": 555001, "username": "alice"},
+                    "text": "/help",
+                },
+            },
+        )
+        assert r_help.status_code == 200
+        assert r_help.json()["command"] == "help"
+
+    assert len(sent) == 3
+    for idx in (0, 1):
+        msg = sent[idx]
+        assert msg["chat_id"] == 555001
+        assert "30" in msg["text"]
+        assert "500" in msg["text"]
+        assert "250" in msg["text"]
+        assert msg["reply_markup"] == {
+            "inline_keyboard": [
+                [{"text": "🚀 Відкрити Anki AI Workspace", "url": "https://example.com/app"}]
+            ]
+        }
+
+    help_msg = sent[2]
+    assert "/start" in help_msg["text"]
+    assert "/status" in help_msg["text"]
+    assert "/paysupport" in help_msg["text"]
+    assert "/terms" in help_msg["text"]
+
+
+def test_bot_paysupport_and_terms_commands(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    monkeypatch.setenv("TELEGRAM_PRO_STARS_AMOUNT", "300")
+    monkeypatch.delenv("TELEGRAM_SUPPORT_CONTACT", raising=False)
+    sent = _capture_sent_messages(monkeypatch)
+
+    with TestClient(main.app) as client:
+        r_ps_default = _post_update(
+            client,
+            {
+                "update_id": 104,
+                "message": {
+                    "chat": {"id": 777, "type": "private"},
+                    "from": {"id": 777},
+                    "text": "/paysupport",
+                },
+            },
+        )
+        assert r_ps_default.status_code == 200
+
+        monkeypatch.setenv("TELEGRAM_SUPPORT_CONTACT", "@anki_support & <team>")
+        r_ps_custom = _post_update(
+            client,
+            {
+                "update_id": 105,
+                "message": {
+                    "chat": {"id": 777, "type": "private"},
+                    "from": {"id": 777},
+                    "text": "/paysupport",
+                },
+            },
+        )
+        assert r_ps_custom.status_code == 200
+
+        r_terms = _post_update(
+            client,
+            {
+                "update_id": 106,
+                "message": {
+                    "chat": {"id": 777, "type": "private"},
+                    "from": {"id": 777},
+                    "text": "/terms",
+                },
+            },
+        )
+        assert r_terms.status_code == 200
+
+    assert len(sent) == 3
+    assert "Telegram Stars" in sent[0]["text"]
+    assert "https://anki-ai-workspace.onrender.com" in sent[0]["text"]
+    assert "@anki_support &amp; &lt;team&gt;" in sent[1]["text"]
+    assert "300 Telegram Stars" in sent[2]["text"]
+    assert "500" in sent[2]["text"]
+
+
+@pytest.mark.anyio
+async def test_bot_status_command_states(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _FakeBillingStore()
+    store.install(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    sent = _capture_sent_messages(monkeypatch)
+
+    with TestClient(main.app) as client:
+        # 1. Не прив'язаний Telegram акаунт
+        r_unlinked = _post_update(
+            client,
+            {
+                "update_id": 107,
+                "message": {
+                    "chat": {"id": 888001, "type": "private"},
+                    "from": {"id": 888001},
+                    "text": "/status",
+                },
+            },
+        )
+        assert r_unlinked.status_code == 200
+        assert "ще не прив'язаний" in sent[0]["text"]
+
+        # 2. Активна Pro-підписка
+        await store.upsert_provider_link(
+            user_id=TEST_USER_ID,
+            provider="telegram_stars",
+            external_user_id="888001",
+            external_username="pro_user",
+        )
+        exp = datetime.now(UTC) + timedelta(days=20)
+        await store.upsert_subscription(
+            TEST_USER_ID,
+            plan="pro",
+            status="active",
+            billing_cycle="monthly",
+            provider="telegram_stars",
+            provider_customer_id="888001",
+            provider_subscription_id="charge_abc",
+            current_period_start=datetime.now(UTC) - timedelta(days=10),
+            current_period_end=exp,
+            cancel_at_period_end=False,
+        )
+
+        r_active = _post_update(
+            client,
+            {
+                "update_id": 108,
+                "message": {
+                    "chat": {"id": 888001, "type": "private"},
+                    "from": {"id": 888001},
+                    "text": "/status",
+                },
+            },
+        )
+        assert r_active.status_code == 200
+        assert "Pro ✅" in sent[1]["text"]
+        assert exp.strftime("%d.%m.%Y") in sent[1]["text"]
+        assert "Автопродовження <b>активне</b>" in sent[1]["text"]
+
+        # 3. Pro зі скасованим автопродовженням
+        await store.set_subscription_cancel_at_period_end(TEST_USER_ID, True)
+        r_canceled = _post_update(
+            client,
+            {
+                "update_id": 109,
+                "message": {
+                    "chat": {"id": 888001, "type": "private"},
+                    "from": {"id": 888001},
+                    "text": "/status",
+                },
+            },
+        )
+        assert r_canceled.status_code == 200
+        assert "Pro ✅" in sent[2]["text"]
+        assert "Автопродовження <b>вимкнено</b>" in sent[2]["text"]
+
+
+def test_bot_plain_text_private_vs_group(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    sent = _capture_sent_messages(monkeypatch)
+
+    with TestClient(main.app) as client:
+        r_priv = _post_update(
+            client,
+            {
+                "update_id": 110,
+                "message": {
+                    "chat": {"id": 3001, "type": "private"},
+                    "from": {"id": 3001},
+                    "text": "привіт",
+                },
+            },
+        )
+        assert r_priv.status_code == 200
+        assert r_priv.json() == {"ok": True, "type": "fallback"}
+
+        r_grp = _post_update(
+            client,
+            {
+                "update_id": 111,
+                "message": {
+                    "chat": {"id": -100999, "type": "supergroup"},
+                    "from": {"id": 3001},
+                    "text": "звичайне повідомлення у групі",
+                },
+            },
+        )
+        assert r_grp.status_code == 200
+        assert r_grp.json() == {"ok": True, "ignored": True}
+
+    assert len(sent) == 1
+    assert sent[0]["chat_id"] == 3001
+    assert "/start" in sent[0]["text"]
+
+
+def test_bot_payment_notifications(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _FakeBillingStore()
+    store.install(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    sent = _capture_sent_messages(monkeypatch)
+
+    signed_payload = sign_state({"uid": TEST_USER_ID, "p": "tg_pro"}, ttl_sec=3600)
+    exp = datetime.now(UTC) + timedelta(days=30)
+    exp_ts = int(exp.timestamp())
+
+    with TestClient(main.app) as client:
+        r_sp = _post_update(
+            client,
+            {
+                "update_id": 112,
+                "message": {
+                    "chat": {"id": 99001, "type": "private"},
+                    "from": {"id": 99001, "username": "payer"},
+                    "successful_payment": {
+                        "currency": "XTR",
+                        "total_amount": 250,
+                        "invoice_payload": signed_payload,
+                        "telegram_payment_charge_id": "tg_charge_bot_1",
+                        "subscription_expiration_date": exp_ts,
+                    },
+                },
+            },
+        )
+        assert r_sp.status_code == 200
+        assert r_sp.json()["type"] == "successful_payment"
+
+        r_rf = _post_update(
+            client,
+            {
+                "update_id": 113,
+                "message": {
+                    "chat": {"id": 99001, "type": "private"},
+                    "from": {"id": 99001, "username": "payer"},
+                    "refunded_payment": {
+                        "currency": "XTR",
+                        "total_amount": 250,
+                        "invoice_payload": signed_payload,
+                        "telegram_payment_charge_id": "tg_charge_bot_1",
+                    },
+                },
+            },
+        )
+        assert r_rf.status_code == 200
+        assert r_rf.json()["type"] == "refunded_payment"
+
+    assert len(sent) == 2
+    assert "Оплата успішна" in sent[0]["text"]
+    assert datetime.fromtimestamp(exp_ts, tz=UTC).strftime("%d.%m.%Y") in sent[0]["text"]
+    assert sent[0]["reply_markup"] is not None
+    assert "Платіж повернено" in sent[1]["text"]

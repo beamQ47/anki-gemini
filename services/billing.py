@@ -11,6 +11,7 @@ import asyncpg
 from fastapi import HTTPException
 
 import db as database
+from services import telegram_bot
 from services.payments.patreon import (
     PATREON_MANAGE_MEMBERSHIPS_URL,
     build_patreon_oauth_url,
@@ -431,6 +432,9 @@ async def handle_telegram_webhook(
     from_user = msg.get("from") or {}
     tg_user_id = str(from_user.get("id") or "")
     tg_username = str(from_user.get("username") or "").strip() or None
+    raw_chat = msg.get("chat")
+    chat: dict[str, Any] = raw_chat if isinstance(raw_chat, dict) else {}
+    chat_id = chat.get("id")
 
     if isinstance(msg.get("successful_payment"), dict):
         sp = msg["successful_payment"]
@@ -483,6 +487,8 @@ async def handle_telegram_webhook(
             current_period_end=period_end,
             cancel_at_period_end=False,
         )
+        if chat_id:
+            await telegram_bot.notify_payment_success(chat_id, period_end)
         return {"ok": True, "type": "successful_payment", "userId": user_id}
 
     if isinstance(msg.get("refunded_payment"), dict):
@@ -517,7 +523,12 @@ async def handle_telegram_webhook(
                 current_period_end=datetime.now(UTC),
                 cancel_at_period_end=False,
             )
+            if chat_id:
+                await telegram_bot.notify_payment_refunded(chat_id)
         return {"ok": True, "type": "refunded_payment", "userId": user_id}
+
+    if isinstance(msg.get("text"), str) and chat_id:
+        return await telegram_bot.handle_bot_message(msg)
 
     return {"ok": True, "ignored": True}
 
