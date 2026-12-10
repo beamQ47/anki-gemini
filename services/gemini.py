@@ -373,6 +373,32 @@ def _extract_chunk_parts(chunk: Any) -> tuple[list[str], list[str]]:
     return texts, thoughts
 
 
+def build_ui_language_instruction(ui_lang: str | None) -> str:
+    """Повертає інструкцію мови відповіді за замовчуванням для поточного інтерфейсу."""
+    raw = (ui_lang or "").strip().lower()
+    if not raw:
+        return ""
+    if raw.startswith("en"):
+        return (
+            "RESPONSE LANGUAGE (CRITICAL):\n"
+            "- The user's interface language is English.\n"
+            "- ALWAYS reply in English by default (including greetings, short/ambiguous inputs like 'hy', "
+            "summaries, explanations, deck names, and default card field names).\n"
+            "- Only switch to another language if the user clearly writes their message or study material in "
+            "that other language or explicitly asks for another language.\n"
+            "- NEVER reply in Ukrainian solely because system instructions are written in Ukrainian."
+        )
+    if raw.startswith("uk"):
+        return (
+            "МОВА ВІДПОВІДІ (КРИТИЧНО):\n"
+            "- Мова інтерфейсу користувача — українська.\n"
+            "- ЗАВЖДИ відповідай українською за замовчуванням (включно з привітаннями, короткими/неоднозначними "
+            "повідомленнями, конспектами, поясненнями, назвами колод і стандартних полів).\n"
+            "- Переходь на іншу мову лише тоді, коли користувач чітко пише іншою мовою або прямо просить іншу мову."
+        )
+    return ""
+
+
 # --- ГОЛОВНА ФУНКЦІЯ ---
 async def ask_ai(
     prompt_text: str,
@@ -387,6 +413,7 @@ async def ask_ai(
     last_cards: list[dict[str, Any]] | None = None,
     cancel_event: asyncio.Event | None = None,
     user_chain: list[dict[str, Any]] | list[str] | None = None,
+    ui_lang: str | None = None,
 ) -> str:
     has_active_provider = (
         client is not None
@@ -439,6 +466,13 @@ async def ask_ai(
     active_system_instruction = (
         system_instruction_override if system_instruction_override is not None else SYSTEM_PROMPT
     )
+    lang_rule = build_ui_language_instruction(ui_lang)
+    if lang_rule:
+        active_system_instruction = (
+            f"{active_system_instruction}\n\n{lang_rule}"
+            if active_system_instruction
+            else lang_rule
+        )
 
     def _make_config(model_name: str) -> genai.types.GenerateContentConfig:
         if is_gemma_model(model_name):

@@ -40,10 +40,12 @@ async def chat_endpoint(
     last_cards: Annotated[str, Form()] = "",
     chat_id: Annotated[str, Form()] = "",
     job_id: Annotated[str, Form()] = "",
+    ui_lang: Annotated[str, Form()] = "uk",
     document: Annotated[UploadFile | None, File()] = None,
     user_id: str = Depends(current_user_id),
 ) -> dict[str, Any]:
     """Генерація карток/конспектів або точкове AI-редагування стилів та колод у фоновій задачі."""
+    normalized_ui_lang = "en" if (ui_lang or "").strip().lower().startswith("en") else "uk"
     sub = await billing_service.get_effective_subscription(user_id)
     effective_plan = "pro" if sub.get("plan") == "pro" else "free"
     plan_limits = get_plan_limits(effective_plan)
@@ -81,7 +83,7 @@ async def chat_endpoint(
         if not style_row:
             raise HTTPException(status_code=404, detail="Стиль не знайдено")
 
-        fields = ["Питання", "Відповідь"]
+        fields = ["Question", "Answer"] if normalized_ui_lang == "en" else ["Питання", "Відповідь"]
         templates = build_card_templates(fields)
         if target_deck_id.strip():
             deck_row = await database.get_deck(user_id, target_deck_id.strip())
@@ -173,6 +175,7 @@ async def chat_endpoint(
 
     async def _ask_with_cancel(*args: Any, **kwargs: Any) -> str:
         kwargs.setdefault("cancel_event", cancel_event)
+        kwargs.setdefault("ui_lang", normalized_ui_lang)
         if chain_resolved and cached_user_chain is not None and kwargs.get("user_chain") is None:
             kwargs["user_chain"] = cached_user_chain
         return await ask_ai(*args, **kwargs)

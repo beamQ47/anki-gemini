@@ -951,6 +951,7 @@ export async function sendChatMessageApi(params: {
   lastCards?: Array<Record<string, string>>;
   chatId?: string;
   jobId?: string;
+  uiLang?: Language;
   file?: File;
   signal?: AbortSignal;
 }): Promise<ChatApiResponse> {
@@ -960,6 +961,7 @@ export async function sendChatMessageApi(params: {
   form.append('style_name', params.styleName || '');
   form.append('style_css', params.styleCss || '');
   form.append('brain_mode', params.brainMode || 'universal');
+  form.append('ui_lang', params.uiLang || getCurrentLang());
   if (params.targetStyleId) form.append('target_style_id', params.targetStyleId);
   if (params.targetDeckId) form.append('target_deck_id', params.targetDeckId);
   if (params.chatId) form.append('chat_id', params.chatId);
