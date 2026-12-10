@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FileText,
   LogOut,
+  MessageCircle,
   Moon,
   RefreshCw,
   ShieldCheck,
@@ -594,6 +595,34 @@ export function AccountSettingsModal({
                     )}
                   </div>
                 </div>
+
+                {providers?.telegramBotUrl && (
+                  <div className="p-4 rounded-xl bg-white dark:bg-[#202126] border border-black/[0.07] dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-[#2563EB]/10 dark:bg-[#8AB4F8]/10 text-[#2563EB] dark:text-[#8AB4F8] flex items-center justify-center shrink-0">
+                        <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-[#18181B] dark:text-[#F1F3F4]">
+                          {t('settings.telegramBotTitle')}
+                        </div>
+                        <div className="text-xs text-[#71717A] dark:text-[#8E929B]">
+                          {t('settings.telegramBotSubtitle')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <a
+                      href={providers.telegramBotUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-black/[0.09] dark:border-white/[0.09] text-[#18181B] dark:text-[#F1F3F4] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors whitespace-nowrap"
+                    >
+                      <span>{t('settings.openTelegramBot')}</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    </a>
+                  </div>
+                )}
               </div>
             )}
 

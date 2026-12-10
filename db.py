@@ -1738,3 +1738,58 @@ async def find_user_id_by_auth_email(email: str) -> str | None:
         cleaned,
     )
     return str(val) if val else None
+
+
+_telegram_prefs_table_ready = False
+
+
+async def _ensure_telegram_prefs_table(conn_or_pool: Any) -> None:
+    """Гарантує існування таблиці мовних налаштувань користувачів Telegram-бота."""
+    global _telegram_prefs_table_ready
+    if _telegram_prefs_table_ready:
+        return
+    await conn_or_pool.execute(
+        """
+        CREATE TABLE IF NOT EXISTS public.telegram_user_prefs (
+            telegram_user_id text PRIMARY KEY,
+            language text NOT NULL DEFAULT 'en',
+            updated_at timestamptz NOT NULL DEFAULT now()
+        );
+        ALTER TABLE public.telegram_user_prefs ENABLE ROW LEVEL SECURITY;
+        """
+    )
+    _telegram_prefs_table_ready = True
+
+
+async def get_telegram_user_lang(telegram_user_id: str) -> str | None:
+    """Повертає збережену мову Telegram-бота для користувача або None."""
+    cleaned = (telegram_user_id or "").strip()
+    if not cleaned:
+        return None
+    pool = await get_pool()
+    await _ensure_telegram_prefs_table(pool)
+    row = await pool.fetchrow(
+        "select language from public.telegram_user_prefs where telegram_user_id = $1",
+        cleaned,
+    )
+    return str(row["language"]) if row else None
+
+
+async def set_telegram_user_lang(telegram_user_id: str, language: str) -> None:
+    """Зберігає вибрану мову Telegram-бота для користувача."""
+    cleaned = (telegram_user_id or "").strip()
+    if not cleaned:
+        return
+    pool = await get_pool()
+    await _ensure_telegram_prefs_table(pool)
+    await pool.execute(
+        """
+        insert into public.telegram_user_prefs (telegram_user_id, language, updated_at)
+        values ($1, $2, now())
+        on conflict (telegram_user_id) do update
+           set language = excluded.language,
+               updated_at = now()
+        """,
+        cleaned,
+        str(language),
+    )

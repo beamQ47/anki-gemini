@@ -164,6 +164,7 @@ async def get_billing_status(
             "telegramStarsEnabled": is_telegram_stars_configured(),
             "patreonConnected": bool(patreon_link),
             "telegramConnected": bool(tg_link),
+            "telegramBotUrl": await telegram_bot.get_bot_url(),
             "patreonCampaignUrl": get_patreon_campaign_url() or None,
             "starsAmount": get_stars_amount(),
             "priceMonthlyUsd": PLANS["pro"].price_monthly_usd,
@@ -252,7 +253,8 @@ async def _apply_patreon_entitlement(user_id: str, entitlement: dict[str, Any]) 
             provider_customer_id=patreon_user_id or None,
             provider_subscription_id=entitlement.get("memberId") or None,
             current_period_start=entitlement.get("periodStart") or datetime.now(UTC),
-            current_period_end=entitlement.get("periodEnd") or (datetime.now(UTC) + timedelta(days=30)),
+            current_period_end=entitlement.get("periodEnd")
+            or (datetime.now(UTC) + timedelta(days=30)),
             cancel_at_period_end=False,
         )
 
@@ -296,7 +298,11 @@ async def sync_patreon_for_user(
     user_email: str | None = None,
 ) -> dict[str, Any]:
     """Синхронізує статус підписки Patreon або повертає OAuth URL для авторизації."""
-    link = await database.get_provider_link(user_id, "patreon") if database.is_db_configured() else None
+    link = (
+        await database.get_provider_link(user_id, "patreon")
+        if database.is_db_configured()
+        else None
+    )
     ext_id = link.get("externalUserId") if link else None
     email = (link.get("externalEmail") if link else None) or user_email
 
@@ -346,7 +352,9 @@ async def handle_patreon_webhook(
     async with database.transaction():
         user_id: str | None = None
         if parsed["patreonUserId"]:
-            user_id = await database.find_user_id_by_provider_link("patreon", parsed["patreonUserId"])
+            user_id = await database.find_user_id_by_provider_link(
+                "patreon", parsed["patreonUserId"]
+            )
         if not user_id and parsed["email"]:
             user_id = await database.find_user_id_by_auth_email(parsed["email"])
 
@@ -396,8 +404,10 @@ async def handle_patreon_webhook(
                     status="expired",
                     billing_cycle=existing.get("billingCycle"),
                     provider="patreon",
-                    provider_customer_id=parsed["patreonUserId"] or existing.get("providerCustomerId"),
-                    provider_subscription_id=parsed["memberId"] or existing.get("providerSubscriptionId"),
+                    provider_customer_id=parsed["patreonUserId"]
+                    or existing.get("providerCustomerId"),
+                    provider_subscription_id=parsed["memberId"]
+                    or existing.get("providerSubscriptionId"),
                     current_period_start=existing.get("currentPeriodStart"),
                     current_period_end=existing.get("currentPeriodEnd"),
                     cancel_at_period_end=False,
@@ -420,7 +430,8 @@ async def handle_telegram_webhook(
         currency = str(pq.get("currency") or "")
         raw_pq_from = pq.get("from")
         pq_from: dict[str, Any] = raw_pq_from if isinstance(raw_pq_from, dict) else {}
-        pq_lang = telegram_bot.resolve_bot_lang(pq_from.get("language_code"))
+        pq_uid = str(pq_from.get("id") or "")
+        pq_lang = await telegram_bot.get_user_bot_lang(pq_uid)
         uid = verify_telegram_invoice_payload(pq.get("invoice_payload"))
         raw_amount = pq.get("total_amount")
         amount_ok = (
@@ -451,6 +462,9 @@ async def handle_telegram_webhook(
         )
         return {"ok": True, "type": "pre_checkout_query", "approved": valid}
 
+    if "callback_query" in update and isinstance(update["callback_query"], dict):
+        return await telegram_bot.handle_callback_query(update["callback_query"])
+
     msg = update.get("message")
     if not isinstance(msg, dict):
         return {"ok": True, "ignored": True}
@@ -458,9 +472,7 @@ async def handle_telegram_webhook(
     from_user = msg.get("from") or {}
     tg_user_id = str(from_user.get("id") or "")
     tg_username = str(from_user.get("username") or "").strip() or None
-    msg_lang = telegram_bot.resolve_bot_lang(
-        from_user.get("language_code") if isinstance(from_user, dict) else None
-    )
+    msg_lang = await telegram_bot.get_user_bot_lang(tg_user_id)
     raw_chat = msg.get("chat")
     chat: dict[str, Any] = raw_chat if isinstance(raw_chat, dict) else {}
     chat_id = chat.get("id")
@@ -556,9 +568,12 @@ async def handle_telegram_webhook(
                         status="expired",
                         billing_cycle=existing.get("billingCycle") if existing else "monthly",
                         provider="telegram_stars",
-                        provider_customer_id=tg_user_id or (existing.get("providerCustomerId") if existing else None),
+                        provider_customer_id=tg_user_id
+                        or (existing.get("providerCustomerId") if existing else None),
                         provider_subscription_id=charge_id,
-                        current_period_start=existing.get("currentPeriodStart") if existing else None,
+                        current_period_start=existing.get("currentPeriodStart")
+                        if existing
+                        else None,
                         current_period_end=datetime.now(UTC),
                         cancel_at_period_end=False,
                     )
@@ -597,7 +612,13 @@ async def cancel_user_subscription(user_id: str) -> dict[str, Any]:
                 err_lower = str(exc).lower()
                 already_canceled = any(
                     marker in err_lower
-                    for marker in ("already", "not found", "subscription_not_found", "canceled", "expired")
+                    for marker in (
+                        "already",
+                        "not found",
+                        "subscription_not_found",
+                        "canceled",
+                        "expired",
+                    )
                 )
                 if not already_canceled:
                     raise HTTPException(
@@ -608,7 +629,9 @@ async def cancel_user_subscription(user_id: str) -> dict[str, Any]:
         return {
             "canceled": True,
             "cancelAtPeriodEnd": True,
-            "currentPeriodEnd": _iso_or_none(updated.get("currentPeriodEnd") if updated else sub.get("currentPeriodEnd")),
+            "currentPeriodEnd": _iso_or_none(
+                updated.get("currentPeriodEnd") if updated else sub.get("currentPeriodEnd")
+            ),
             "message": "Автопродовження Telegram Stars вимкнено. Доступ Pro зберігається до кінця оплаченого періоду.",
         }
 
@@ -616,6 +639,8 @@ async def cancel_user_subscription(user_id: str) -> dict[str, Any]:
     return {
         "canceled": True,
         "cancelAtPeriodEnd": True,
-        "currentPeriodEnd": _iso_or_none(updated.get("currentPeriodEnd") if updated else sub.get("currentPeriodEnd")),
+        "currentPeriodEnd": _iso_or_none(
+            updated.get("currentPeriodEnd") if updated else sub.get("currentPeriodEnd")
+        ),
         "message": "Автопродовження підписки вимкнено.",
     }

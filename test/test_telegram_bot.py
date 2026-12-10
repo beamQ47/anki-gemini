@@ -27,6 +27,11 @@ from services.payments.telegram_stars import (
 TEST_USER_ID = "11111111-1111-4111-8111-111111111111"
 
 
+@pytest.fixture(autouse=True)
+def _reset_bot_runtime_caches() -> None:
+    telegram_bot.clear_runtime_caches()
+
+
 class _FakeBillingStore:
     """Мінімальний in-memory замінник Postgres-функцій білінгу для тестів бота."""
 
@@ -34,6 +39,7 @@ class _FakeBillingStore:
         self.subscriptions: dict[str, dict[str, Any]] = {}
         self.payment_events: set[tuple[str, str]] = set()
         self.provider_links: dict[tuple[str, str], dict[str, Any]] = {}
+        self.telegram_langs: dict[str, str] = {}
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         @asynccontextmanager
@@ -56,6 +62,8 @@ class _FakeBillingStore:
             "find_user_id_by_provider_link",
             self.find_user_id_by_provider_link,
         )
+        monkeypatch.setattr(database, "get_telegram_user_lang", self.get_telegram_user_lang)
+        monkeypatch.setattr(database, "set_telegram_user_lang", self.set_telegram_user_lang)
 
     async def get_subscription(self, user_id: str) -> dict[str, Any] | None:
         return self.subscriptions.get(user_id)
@@ -152,6 +160,12 @@ class _FakeBillingStore:
             if prov == provider and link["externalUserId"] == str(external_user_id):
                 return uid
         return None
+
+    async def get_telegram_user_lang(self, telegram_user_id: str) -> str | None:
+        return self.telegram_langs.get(str(telegram_user_id))
+
+    async def set_telegram_user_lang(self, telegram_user_id: str, language: str) -> None:
+        self.telegram_langs[str(telegram_user_id)] = str(language)
 
 
 def _capture_sent_messages(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
@@ -253,12 +267,17 @@ def test_bot_start_and_help_commands(monkeypatch: pytest.MonkeyPatch) -> None:
     for idx in (0, 1):
         msg = sent[idx]
         assert msg["chat_id"] == 555001
+        assert "Welcome to Anki AI Workspace!" in msg["text"]
         assert "30" in msg["text"]
         assert "500" in msg["text"]
         assert "250" in msg["text"]
         assert msg["reply_markup"] == {
             "inline_keyboard": [
-                [{"text": "🚀 Відкрити Anki AI Workspace", "url": "https://example.com/app"}]
+                [{"text": "🚀 Open Anki AI Workspace", "url": "https://example.com/app"}],
+                [
+                    {"text": "✅ 🇬🇧 English", "callback_data": "lang:start:en"},
+                    {"text": "🇺🇦 Українська", "callback_data": "lang:start:uk"},
+                ],
             ]
         }
 
@@ -268,6 +287,7 @@ def test_bot_start_and_help_commands(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "/paysupport" in help_msg["text"]
     assert "/terms" in help_msg["text"]
     assert "/privacy" in help_msg["text"]
+    assert "/language" in help_msg["text"]
 
 
 def test_bot_privacy_command_and_public_legal_routes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -278,6 +298,7 @@ def test_bot_privacy_command_and_public_legal_routes(monkeypatch: pytest.MonkeyP
     sent = _capture_sent_messages(monkeypatch)
 
     assert any(c.get("command") == "privacy" for c in telegram_bot.BOT_COMMANDS)
+    assert any(c.get("command") == "language" for c in telegram_bot.BOT_COMMANDS)
 
     with TestClient(main.app) as client:
         r_privacy_cmd = _post_update(
@@ -311,7 +332,7 @@ def test_bot_privacy_command_and_public_legal_routes(monkeypatch: pytest.MonkeyP
     assert "@anki_support" in sent[0]["text"]
     assert sent[0]["reply_markup"] == {
         "inline_keyboard": [
-            [{"text": "🚀 Відкрити Anki AI Workspace", "url": "https://example.com/app"}]
+            [{"text": "🚀 Open Anki AI Workspace", "url": "https://example.com/app"}]
         ]
     }
 
@@ -394,7 +415,7 @@ async def test_bot_status_command_states(monkeypatch: pytest.MonkeyPatch) -> Non
             },
         )
         assert r_unlinked.status_code == 200
-        assert "ще не прив'язаний" in sent[0]["text"]
+        assert "not linked to Anki AI Workspace yet" in sent[0]["text"]
 
         # 2. Активна Pro-підписка
         await store.upsert_provider_link(
@@ -430,8 +451,8 @@ async def test_bot_status_command_states(monkeypatch: pytest.MonkeyPatch) -> Non
         )
         assert r_active.status_code == 200
         assert "Pro ✅" in sent[1]["text"]
-        assert exp.strftime("%d.%m.%Y") in sent[1]["text"]
-        assert "Автопродовження <b>активне</b>" in sent[1]["text"]
+        assert exp.strftime("%b %d, %Y") in sent[1]["text"]
+        assert "Auto-renewal is <b>active</b>" in sent[1]["text"]
 
         # 3. Pro зі скасованим автопродовженням
         await store.set_subscription_cancel_at_period_end(TEST_USER_ID, True)
@@ -448,7 +469,7 @@ async def test_bot_status_command_states(monkeypatch: pytest.MonkeyPatch) -> Non
         )
         assert r_canceled.status_code == 200
         assert "Pro ✅" in sent[2]["text"]
-        assert "Автопродовження <b>вимкнено</b>" in sent[2]["text"]
+        assert "Auto-renewal is <b>disabled</b>" in sent[2]["text"]
 
 
 def test_bot_plain_text_private_vs_group(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -542,10 +563,10 @@ def test_bot_payment_notifications(monkeypatch: pytest.MonkeyPatch) -> None:
         assert r_rf.json()["type"] == "refunded_payment"
 
     assert len(sent) == 2
-    assert "Оплата успішна" in sent[0]["text"]
-    assert datetime.fromtimestamp(exp_ts, tz=UTC).strftime("%d.%m.%Y") in sent[0]["text"]
+    assert "Payment successful! Pro activated ✅" in sent[0]["text"]
+    assert datetime.fromtimestamp(exp_ts, tz=UTC).strftime("%b %d, %Y") in sent[0]["text"]
     assert sent[0]["reply_markup"] is not None
-    assert "Платіж повернено" in sent[1]["text"]
+    assert "Payment refunded" in sent[1]["text"]
 
 
 def test_compact_invoice_payload_length_and_verification(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -649,7 +670,7 @@ def test_compact_payload_precheckout_and_payment_webhook(monkeypatch: pytest.Mon
         assert store.subscriptions[TEST_USER_ID]["plan"] == "pro"
 
     assert len(sent) == 1
-    assert "Оплата успішна" in sent[0]["text"]
+    assert "Payment successful! Pro activated ✅" in sent[0]["text"]
 
 
 def test_stars_amount_validation_and_relinking(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -979,7 +1000,11 @@ async def test_bot_english_commands_status_and_notifications(
     assert "Welcome to Anki AI Workspace!" in sent[0]["text"]
     assert sent[0]["reply_markup"] == {
         "inline_keyboard": [
-            [{"text": "🚀 Open Anki AI Workspace", "url": telegram_bot.get_app_url()}]
+            [{"text": "🚀 Open Anki AI Workspace", "url": telegram_bot.get_app_url()}],
+            [
+                {"text": "✅ 🇬🇧 English", "callback_data": "lang:start:en"},
+                {"text": "🇺🇦 Українська", "callback_data": "lang:start:uk"},
+            ],
         ]
     }
     assert "Bot commands reference" in sent[1]["text"]
@@ -1036,3 +1061,207 @@ async def test_english_invoice_and_multilang_commands(monkeypatch: pytest.Monkey
     assert cmd_calls[0][1]["commands"] == telegram_bot.BOT_COMMANDS_EN
     assert cmd_calls[1][1]["language_code"] == "uk"
     assert cmd_calls[1][1]["commands"] == telegram_bot.BOT_COMMANDS_UK
+
+
+@pytest.mark.anyio
+async def test_bot_language_switch_start_and_command(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = _FakeBillingStore()
+    store.install(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    monkeypatch.setenv("FRONTEND_APP_URL", "https://example.com/app/")
+    sent = _capture_sent_messages(monkeypatch)
+
+    answered: list[tuple[str, str | None]] = []
+    edited: list[dict[str, Any]] = []
+
+    async def fake_answer_cb(cb_id: str, text: str | None = None) -> bool:
+        answered.append((cb_id, text))
+        return True
+
+    async def fake_edit_msg(
+        chat_id: int | str,
+        message_id: int,
+        text: str,
+        *,
+        parse_mode: str = "HTML",
+        reply_markup: dict[str, Any] | None = None,
+        disable_web_page_preview: bool = True,
+    ) -> bool:
+        edited.append(
+            {
+                "chat_id": chat_id,
+                "message_id": message_id,
+                "text": text,
+                "reply_markup": reply_markup,
+            }
+        )
+        return True
+
+    monkeypatch.setattr(telegram_bot, "answer_callback_query", fake_answer_cb)
+    monkeypatch.setattr(telegram_bot, "edit_message_text", fake_edit_msg)
+
+    with TestClient(main.app) as client:
+        # 1. Навіть якщо клієнт Telegram налаштований на 'uk', перший /start іде англійською з перемикачем мови
+        r_start = _post_update(
+            client,
+            {
+                "update_id": 401,
+                "message": {
+                    "chat": {"id": 66001, "type": "private"},
+                    "from": {"id": 66001, "language_code": "uk"},
+                    "text": "/start",
+                },
+            },
+        )
+        assert r_start.status_code == 200
+        assert "Welcome to Anki AI Workspace!" in sent[0]["text"]
+        assert sent[0]["reply_markup"]["inline_keyboard"][1] == [
+            {"text": "✅ 🇬🇧 English", "callback_data": "lang:start:en"},
+            {"text": "🇺🇦 Українська", "callback_data": "lang:start:uk"},
+        ]
+
+        # 2. Користувач натискає 🇺🇦 Українська прямо під /start
+        r_cb_uk = _post_update(
+            client,
+            {
+                "update_id": 402,
+                "callback_query": {
+                    "id": "cb_uk_1",
+                    "from": {"id": 66001, "language_code": "uk"},
+                    "data": "lang:start:uk",
+                    "message": {
+                        "message_id": 77,
+                        "chat": {"id": 66001, "type": "private"},
+                    },
+                },
+            },
+        )
+        assert r_cb_uk.status_code == 200
+        assert r_cb_uk.json() == {
+            "ok": True,
+            "type": "callback_query",
+            "action": "set_language",
+            "lang": "uk",
+        }
+        assert store.telegram_langs["66001"] == "uk"
+        assert answered[-1] == ("cb_uk_1", "Мову змінено на українську 🇺🇦")
+        assert edited[-1]["message_id"] == 77
+        assert "Вітаємо в Anki AI Workspace!" in edited[-1]["text"]
+        assert edited[-1]["reply_markup"]["inline_keyboard"][1] == [
+            {"text": "🇬🇧 English", "callback_data": "lang:start:en"},
+            {"text": "✅ 🇺🇦 Українська", "callback_data": "lang:start:uk"},
+        ]
+
+        # 3. Наступні команди відповідають українською (збережена мова)
+        r_status = _post_update(
+            client,
+            {
+                "update_id": 403,
+                "message": {
+                    "chat": {"id": 66001, "type": "private"},
+                    "from": {"id": 66001, "language_code": "uk"},
+                    "text": "/status",
+                },
+            },
+        )
+        assert r_status.status_code == 200
+        assert "ще не прив'язаний" in sent[1]["text"]
+
+        # 4. Команда /language (і аліас /lang) відкриває вибір мови
+        r_lang_cmd = _post_update(
+            client,
+            {
+                "update_id": 404,
+                "message": {
+                    "chat": {"id": 66001, "type": "private"},
+                    "from": {"id": 66001},
+                    "text": "/language",
+                },
+            },
+        )
+        assert r_lang_cmd.status_code == 200
+        assert r_lang_cmd.json() == {"ok": True, "type": "command", "command": "language"}
+        assert "Оберіть бажану мову повідомлень бота" in sent[2]["text"]
+        assert sent[2]["reply_markup"] == {
+            "inline_keyboard": [
+                [
+                    {"text": "🇬🇧 English", "callback_data": "lang:menu:en"},
+                    {"text": "✅ 🇺🇦 Українська", "callback_data": "lang:menu:uk"},
+                ]
+            ]
+        }
+
+        # 5. Перемикання назад на English через меню /language
+        r_cb_en = _post_update(
+            client,
+            {
+                "update_id": 405,
+                "callback_query": {
+                    "id": "cb_en_2",
+                    "from": {"id": 66001},
+                    "data": "lang:menu:en",
+                    "message": {
+                        "message_id": 88,
+                        "chat": {"id": 66001, "type": "private"},
+                    },
+                },
+            },
+        )
+        assert r_cb_en.status_code == 200
+        assert store.telegram_langs["66001"] == "en"
+        assert "Language changed to <b>English</b>" in edited[-1]["text"]
+
+        r_help_en = _post_update(
+            client,
+            {
+                "update_id": 406,
+                "message": {
+                    "chat": {"id": 66001, "type": "private"},
+                    "from": {"id": 66001},
+                    "text": "/help",
+                },
+            },
+        )
+        assert r_help_en.status_code == 200
+        assert "Bot commands reference" in sent[3]["text"]
+        assert "/language" in sent[3]["text"]
+
+
+@pytest.mark.anyio
+async def test_get_bot_url_env_and_get_me_and_billing_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = _FakeBillingStore()
+    store.install(monkeypatch)
+    monkeypatch.delenv("TELEGRAM_BOT_URL", raising=False)
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "@AnkiHelperBot")
+    assert await telegram_bot.get_bot_url() == "https://t.me/AnkiHelperBot"
+
+    monkeypatch.delenv("TELEGRAM_BOT_USERNAME", raising=False)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "555:BOT_TOKEN")
+
+    get_me_calls = 0
+
+    async def fake_post(
+        self: httpx.AsyncClient,
+        url: str,
+        *,
+        json: dict[str, Any] | None = None,
+    ) -> httpx.Response:
+        nonlocal get_me_calls
+        get_me_calls += 1
+        return httpx.Response(
+            status_code=200,
+            json={"ok": True, "result": {"id": 555, "username": "ResolvedAnkiBot"}},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+
+    assert await telegram_bot.get_bot_url() == "https://t.me/ResolvedAnkiBot"
+    status = await billing_service.get_billing_status(TEST_USER_ID)
+    assert status["providers"]["telegramBotUrl"] == "https://t.me/ResolvedAnkiBot"
+    assert get_me_calls == 1  # Повторний виклик використовує кешований username

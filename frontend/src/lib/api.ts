@@ -1311,6 +1311,7 @@ export interface BillingProvidersInfo {
   telegramStarsEnabled: boolean;
   patreonConnected: boolean;
   telegramConnected: boolean;
+  telegramBotUrl?: string | null;
   patreonCampaignUrl: string | null;
   starsAmount: number;
   priceMonthlyUsd: number;
