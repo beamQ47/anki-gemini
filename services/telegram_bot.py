@@ -5,7 +5,7 @@ from __future__ import annotations
 import html
 import os
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import structlog
@@ -15,10 +15,12 @@ from services.plans import get_plan_limits
 
 logger = structlog.get_logger(__name__)
 
+BotLang = Literal["uk", "en"]
+
 DEFAULT_APP_URL = "https://anki-ai-workspace.onrender.com"
 ALLOWED_UPDATES = ["message", "pre_checkout_query"]
 
-BOT_COMMANDS: list[dict[str, str]] = [
+BOT_COMMANDS_UK: list[dict[str, str]] = [
     {"command": "start", "description": "Відкрити Anki AI Workspace і тарифи"},
     {"command": "status", "description": "Перевірити статус Pro-підписки"},
     {"command": "paysupport", "description": "Підтримка щодо оплат і підписки"},
@@ -26,6 +28,24 @@ BOT_COMMANDS: list[dict[str, str]] = [
     {"command": "privacy", "description": "Політика конфіденційності"},
     {"command": "help", "description": "Довідка по командах бота"},
 ]
+
+BOT_COMMANDS_EN: list[dict[str, str]] = [
+    {"command": "start", "description": "Open Anki AI Workspace and plans"},
+    {"command": "status", "description": "Check your Pro subscription status"},
+    {"command": "paysupport", "description": "Payment and subscription support"},
+    {"command": "terms", "description": "Terms of Service and subscription rules"},
+    {"command": "privacy", "description": "Privacy Policy and data handling"},
+    {"command": "help", "description": "Show bot command reference"},
+]
+
+BOT_COMMANDS = BOT_COMMANDS_UK
+
+
+def resolve_bot_lang(language_code: Any) -> BotLang:
+    """Визначає мову відповіді бота ('uk' або 'en') за Telegram language_code."""
+    if isinstance(language_code, str) and language_code.strip():
+        return "uk" if language_code.strip().lower().startswith("uk") else "en"
+    return "uk"
 
 
 def _bot_token() -> str:
@@ -138,8 +158,12 @@ async def get_webhook_info() -> dict[str, Any]:
 
 
 async def set_my_commands() -> dict[str, Any]:
-    """Оновлює меню команд бота в Telegram."""
-    return await call_telegram_api("setMyCommands", {"commands": BOT_COMMANDS})
+    """Оновлює меню команд бота в Telegram (EN за замовчуванням та UK для uk)."""
+    await call_telegram_api("setMyCommands", {"commands": BOT_COMMANDS_EN})
+    return await call_telegram_api(
+        "setMyCommands",
+        {"commands": BOT_COMMANDS_UK, "language_code": "uk"},
+    )
 
 
 async def get_me() -> dict[str, Any]:
@@ -147,11 +171,12 @@ async def get_me() -> dict[str, Any]:
     return await call_telegram_api("getMe")
 
 
-def build_open_app_keyboard() -> dict[str, Any]:
+def build_open_app_keyboard(lang: BotLang = "uk") -> dict[str, Any]:
     """Формує inline-клавіатуру з кнопкою переходу у веб-застосунок."""
+    label = "🚀 Open Anki AI Workspace" if lang == "en" else "🚀 Відкрити Anki AI Workspace"
     return {
         "inline_keyboard": [
-            [{"text": "🚀 Відкрити Anki AI Workspace", "url": get_app_url()}],
+            [{"text": label, "url": get_app_url()}],
         ]
     }
 
@@ -166,23 +191,39 @@ def parse_command(text: str) -> str | None:
     return cmd_part or None
 
 
-def _format_date(value: Any) -> str:
+def _format_date(value: Any, lang: BotLang = "uk") -> str:
+    fmt = "%b %d, %Y" if lang == "en" else "%d.%m.%Y"
     if isinstance(value, datetime):
         dt = value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
-        return dt.strftime("%d.%m.%Y")
+        return dt.strftime(fmt)
     if isinstance(value, str) and value.strip():
         try:
             dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
             dt_utc = dt.astimezone(UTC) if dt.tzinfo else dt.replace(tzinfo=UTC)
-            return dt_utc.strftime("%d.%m.%Y")
+            return dt_utc.strftime(fmt)
         except ValueError:
             return html.escape(value.strip())
     return "—"
 
 
-def _render_start_text() -> str:
+def _render_start_text(lang: BotLang = "uk") -> str:
     free = get_plan_limits("free")
     pro = get_plan_limits("pro")
+    if lang == "en":
+        return (
+            "<b>Welcome to Anki AI Workspace!</b> 🃏\n\n"
+            "This bot helps you subscribe to and manage "
+            "<b>Anki AI Workspace Pro</b> using <b>Telegram Stars</b>.\n\n"
+            "<b>Plans overview:</b>\n"
+            f"• <b>Free</b> — {free.monthly_generations} generations/mo, files up to {free.max_upload_mb} MB\n"
+            f"• <b>Pro</b> — {pro.monthly_generations} generations/mo, files up to {pro.max_upload_mb} MB "
+            f"({pro.stars_monthly} ⭐ / 30 days)\n\n"
+            "<b>How to upgrade to Pro:</b>\n"
+            "1. Open the web app using the button below and sign in.\n"
+            "2. Go to <b>Settings → Billing</b> and choose <b>Telegram Stars</b>.\n"
+            "3. After payment, Pro activates instantly and your Telegram account links automatically.\n\n"
+            "Available commands: /status, /paysupport, /terms, /privacy, /help"
+        )
     return (
         "<b>Вітаємо в Anki AI Workspace!</b> 🃏\n\n"
         "Цей бот допомагає оформлювати та контролювати підписку "
@@ -199,7 +240,17 @@ def _render_start_text() -> str:
     )
 
 
-def _render_help_text() -> str:
+def _render_help_text(lang: BotLang = "uk") -> str:
+    if lang == "en":
+        return (
+            "<b>Bot commands reference</b>\n\n"
+            "• /start — overview, plans, and web app button\n"
+            "• /status — check your current Pro subscription status\n"
+            "• /paysupport — payment, auto-renewal, and refund support\n"
+            "• /terms — Terms of Service and Telegram Stars subscription rules\n"
+            "• /privacy — Privacy Policy and data handling\n"
+            "• /help — show this help message"
+        )
     return (
         "<b>Довідка по командах бота</b>\n\n"
         "• /start — головне меню, тарифи та кнопка входу в застосунок\n"
@@ -211,9 +262,26 @@ def _render_help_text() -> str:
     )
 
 
-def _render_paysupport_text() -> str:
+def _render_paysupport_text(lang: BotLang = "uk") -> str:
     contact = get_support_contact()
     app_url = html.escape(get_app_url())
+    if lang == "en":
+        contact_line = (
+            f"• Support contact: <b>{html.escape(contact)}</b>\n"
+            if contact
+            else f"• Web app: {app_url}\n"
+        )
+        return (
+            "<b>Payment Support (Telegram Stars)</b>\n\n"
+            "<b>Managing auto-renewal:</b>\n"
+            "You can cancel auto-renewal anytime in the web app "
+            "(<b>Settings → Billing → Cancel subscription</b>) or in your Telegram subscription settings. "
+            "Your Pro access remains active until the end of the paid period.\n\n"
+            "<b>If you have a payment issue or need a refund:</b>\n"
+            "Please have your Anki AI Workspace account email and Telegram Stars transaction ID ready.\n"
+            f"{contact_line}"
+            "\nView subscription terms: /terms"
+        )
     contact_line = (
         f"• Контакт підтримки: <b>{html.escape(contact)}</b>\n"
         if contact
@@ -232,9 +300,24 @@ def _render_paysupport_text() -> str:
     )
 
 
-def _render_terms_text() -> str:
+def _render_terms_text(lang: BotLang = "uk") -> str:
     pro = get_plan_limits("pro")
     app_url = html.escape(get_app_url())
+    if lang == "en":
+        return (
+            "<b>Terms of Service &amp; Pro Subscription</b>\n\n"
+            f"• <b>Price:</b> {pro.stars_monthly} Telegram Stars per 30 days.\n"
+            "• <b>Auto-renewal:</b> the subscription renews automatically every 30 days "
+            "until canceled.\n"
+            f"• <b>Pro benefits:</b> {pro.monthly_generations} AI generations per billing cycle "
+            f"and file uploads up to {pro.max_upload_mb} MB.\n"
+            "• <b>Activation:</b> instant upon payment confirmation in Telegram.\n"
+            "• <b>Cancellation:</b> turning off auto-renewal stops future charges while keeping "
+            "Pro active until the end of the current paid period.\n"
+            "• <b>Refunds &amp; disputes:</b> see /paysupport.\n\n"
+            f"Full Terms of Service: {app_url}/terms\n"
+            f"Privacy Policy: {app_url}/privacy"
+        )
     return (
         "<b>Умови використання та підписки Pro</b>\n\n"
         f"• <b>Вартість:</b> {pro.stars_monthly} Telegram Stars за кожні 30 днів.\n"
@@ -251,9 +334,27 @@ def _render_terms_text() -> str:
     )
 
 
-def _render_privacy_text() -> str:
+def _render_privacy_text(lang: BotLang = "uk") -> str:
     app_url = html.escape(get_app_url())
     contact = get_support_contact()
+    if lang == "en":
+        contact_line = (
+            f"• <b>Data deletion requests / support:</b> {html.escape(contact)} (or /paysupport)\n"
+            if contact
+            else "• <b>Data deletion requests / support:</b> use the /paysupport command\n"
+        )
+        return (
+            "<b>Anki AI Workspace Privacy Policy</b>\n\n"
+            "• <b>Account data:</b> email, display name, and user ID are stored in Supabase Auth.\n"
+            "• <b>User content:</b> decks, cards, styles, and uploaded materials (PDF/images) "
+            "are used solely to generate and store your flashcards.\n"
+            "• <b>AI providers:</b> prompts and files are processed by selected models "
+            "(Google Gemini, Groq, OpenRouter) and are never sold to third parties.\n"
+            "• <b>Stars payments:</b> the bot only stores your Telegram user ID, transaction ID, "
+            "and subscription status — with no access to payment cards.\n"
+            f"{contact_line}\n"
+            f"Full Privacy Policy: {app_url}/privacy"
+        )
     contact_line = (
         f"• <b>Запит на видалення даних / підтримка:</b> {html.escape(contact)} (або /paysupport)\n"
         if contact
@@ -273,8 +374,14 @@ def _render_privacy_text() -> str:
     )
 
 
-async def _render_status_text(tg_user_id: str) -> str:
+async def _render_status_text(tg_user_id: str, lang: BotLang = "uk") -> str:
     if not tg_user_id or not database.is_db_configured():
+        if lang == "en":
+            return (
+                "<b>Subscription Status</b>\n\n"
+                "Could not check your linked account right now.\n"
+                "Open the web app below to view your plan under <b>Settings → Billing</b>."
+            )
         return (
             "<b>Статус підписки</b>\n\n"
             "Зараз не вдалося перевірити прив'язаний акаунт.\n"
@@ -284,6 +391,13 @@ async def _render_status_text(tg_user_id: str) -> str:
 
     user_id = await database.find_user_id_by_provider_link("telegram_stars", tg_user_id)
     if not user_id:
+        if lang == "en":
+            return (
+                "<b>Subscription Status</b>\n\n"
+                "Your Telegram account is not linked to Anki AI Workspace yet.\n"
+                "Open the web app and subscribe to Pro via <b>Telegram Stars</b> — "
+                "your account will link automatically after your first payment."
+            )
         return (
             "<b>Статус підписки</b>\n\n"
             "Ваш Telegram ще не прив'язаний до акаунта Anki AI Workspace.\n"
@@ -297,9 +411,21 @@ async def _render_status_text(tg_user_id: str) -> str:
     plan = str(sub.get("plan") or "free")
     status = str(sub.get("status") or "active")
     cancel_at_end = bool(sub.get("cancelAtPeriodEnd"))
-    period_end_str = _format_date(sub.get("currentPeriodEnd"))
+    period_end_str = _format_date(sub.get("currentPeriodEnd"), lang=lang)
 
     if plan == "pro":
+        if lang == "en":
+            renewal_note = (
+                "Auto-renewal is <b>disabled</b> (access remains until the end of the period)."
+                if cancel_at_end
+                else "Auto-renewal is <b>active</b>."
+            )
+            return (
+                "<b>Subscription Status: Pro ✅</b>\n\n"
+                f"• Status: <code>{html.escape(status)}</code>\n"
+                f"• Valid until: <b>{period_end_str}</b>\n"
+                f"• {renewal_note}"
+            )
         renewal_note = (
             "Автопродовження <b>вимкнено</b> (доступ діє до завершення періоду)."
             if cancel_at_end
@@ -312,6 +438,12 @@ async def _render_status_text(tg_user_id: str) -> str:
             f"• {renewal_note}"
         )
 
+    if lang == "en":
+        return (
+            "<b>Subscription Status: Free</b>\n\n"
+            f"• Status: <code>{html.escape(status)}</code>\n"
+            "You do not have an active Pro subscription. You can upgrade anytime in the web app."
+        )
     return (
         "<b>Статус підписки: Free</b>\n\n"
         f"• Стан: <code>{html.escape(status)}</code>\n"
@@ -335,81 +467,92 @@ async def handle_bot_message(message: dict[str, Any]) -> dict[str, Any]:
 
     from_user = message.get("from")
     tg_user_id = str(from_user.get("id") or "") if isinstance(from_user, dict) else ""
+    lang = resolve_bot_lang(from_user.get("language_code") if isinstance(from_user, dict) else None)
+    keyboard = build_open_app_keyboard(lang)
 
     cmd = parse_command(text)
     if cmd == "start":
-        await send_message(
-            chat_id,
-            _render_start_text(),
-            reply_markup=build_open_app_keyboard(),
-        )
+        await send_message(chat_id, _render_start_text(lang), reply_markup=keyboard)
         return {"ok": True, "type": "command", "command": "start"}
 
     if cmd == "help":
-        await send_message(
-            chat_id,
-            _render_help_text(),
-            reply_markup=build_open_app_keyboard(),
-        )
+        await send_message(chat_id, _render_help_text(lang), reply_markup=keyboard)
         return {"ok": True, "type": "command", "command": "help"}
 
     if cmd == "paysupport":
-        await send_message(chat_id, _render_paysupport_text())
+        await send_message(chat_id, _render_paysupport_text(lang))
         return {"ok": True, "type": "command", "command": "paysupport"}
 
     if cmd == "terms":
-        await send_message(chat_id, _render_terms_text())
+        await send_message(chat_id, _render_terms_text(lang))
         return {"ok": True, "type": "command", "command": "terms"}
 
     if cmd == "privacy":
-        await send_message(
-            chat_id,
-            _render_privacy_text(),
-            reply_markup=build_open_app_keyboard(),
-        )
+        await send_message(chat_id, _render_privacy_text(lang), reply_markup=keyboard)
         return {"ok": True, "type": "command", "command": "privacy"}
 
     if cmd == "status":
-        status_text = await _render_status_text(tg_user_id)
-        await send_message(
-            chat_id,
-            status_text,
-            reply_markup=build_open_app_keyboard(),
-        )
+        status_text = await _render_status_text(tg_user_id, lang=lang)
+        await send_message(chat_id, status_text, reply_markup=keyboard)
         return {"ok": True, "type": "command", "command": "status"}
 
     if chat_type == "private":
-        await send_message(
-            chat_id,
-            "Скористайтеся командами /start, /status, /paysupport, /terms або /privacy, "
-            "або відкрийте веб-застосунок кнопкою нижче.",
-            reply_markup=build_open_app_keyboard(),
+        fallback_text = (
+            "Use /start, /status, /paysupport, /terms, or /privacy, "
+            "or open the web app with the button below."
+            if lang == "en"
+            else "Скористайтеся командами /start, /status, /paysupport, /terms або /privacy, "
+            "або відкрийте веб-застосунок кнопкою нижче."
         )
+        await send_message(chat_id, fallback_text, reply_markup=keyboard)
         return {"ok": True, "type": "fallback"}
 
     return {"ok": True, "ignored": True}
 
 
-async def notify_payment_success(chat_id: int | str, period_end: datetime) -> bool:
+async def notify_payment_success(
+    chat_id: int | str,
+    period_end: datetime,
+    *,
+    lang: BotLang = "uk",
+) -> bool:
     """Надсилає користувачу підтвердження активації Pro після оплати Stars."""
-    period_str = _format_date(period_end)
-    text = (
-        "<b>Оплата успішна! Pro активовано ✅</b>\n\n"
-        f"Підписка <b>Anki AI Workspace Pro</b> активна до <b>{period_str}</b>.\n"
-        "Повертайтеся в застосунок, щоб користуватися збільшеними лімітами."
-    )
+    period_str = _format_date(period_end, lang=lang)
+    if lang == "en":
+        text = (
+            "<b>Payment successful! Pro activated ✅</b>\n\n"
+            f"Your <b>Anki AI Workspace Pro</b> subscription is active until <b>{period_str}</b>.\n"
+            "Return to the web app to enjoy your upgraded limits."
+        )
+    else:
+        text = (
+            "<b>Оплата успішна! Pro активовано ✅</b>\n\n"
+            f"Підписка <b>Anki AI Workspace Pro</b> активна до <b>{period_str}</b>.\n"
+            "Повертайтеся в застосунок, щоб користуватися збільшеними лімітами."
+        )
     return await send_message(
         chat_id,
         text,
-        reply_markup=build_open_app_keyboard(),
+        reply_markup=build_open_app_keyboard(lang),
     )
 
 
-async def notify_payment_refunded(chat_id: int | str) -> bool:
+async def notify_payment_refunded(
+    chat_id: int | str,
+    *,
+    lang: BotLang = "uk",
+) -> bool:
     """Сповіщає користувача про повернення Stars та переведення тарифу на Free."""
-    text = (
-        "<b>Платіж повернено</b>\n\n"
-        "Оплату Telegram Stars повернено, а тариф акаунта переведено на <b>Free</b>.\n"
-        "Якщо маєте запитання, скористайтеся командою /paysupport."
-    )
+    if lang == "en":
+        text = (
+            "<b>Payment refunded</b>\n\n"
+            "Your Telegram Stars payment has been refunded and your account was switched to <b>Free</b>.\n"
+            "If you have any questions, use /paysupport."
+        )
+    else:
+        text = (
+            "<b>Платіж повернено</b>\n\n"
+            "Оплату Telegram Stars повернено, а тариф акаунта переведено на <b>Free</b>.\n"
+            "Якщо маєте запитання, скористайтеся командою /paysupport."
+        )
     return await send_message(chat_id, text)

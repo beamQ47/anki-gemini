@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hmac
 import os
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -67,7 +67,11 @@ def _parse_telegram_response(resp: httpx.Response, method: str) -> dict[str, Any
     return data
 
 
-async def create_stars_invoice_link(user_id: str) -> str:
+async def create_stars_invoice_link(
+    user_id: str,
+    *,
+    lang: Literal["uk", "en"] = "uk",
+) -> str:
     """Створює посилання на оплату 30-денної автопідписки Pro в Telegram Stars (XTR)."""
     token = _bot_token()
     if not token:
@@ -75,13 +79,22 @@ async def create_stars_invoice_link(user_id: str) -> str:
 
     stars_amount = get_stars_amount()
     payload = sign_compact_uid(user_id, prefix="tg1")
+    if lang == "en":
+        title = "Anki AI Workspace Pro (30 days)"
+        description = "500 AI generations per month and file uploads up to 25 MB."
+        price_label = "Pro · 30 days"
+    else:
+        title = "Anki AI Workspace Pro (30 днів)"
+        description = "500 AI-генерацій на місяць і завантаження файлів до 25 МБ."
+        price_label = "Pro · 30 днів"
+
     body = {
-        "title": "Anki AI Workspace Pro (30 днів)",
-        "description": "500 AI-генерацій на місяць і завантаження файлів до 25 МБ.",
+        "title": title,
+        "description": description,
         "payload": payload,
         "provider_token": "",
         "currency": "XTR",
-        "prices": [{"label": "Pro · 30 днів", "amount": stars_amount}],
+        "prices": [{"label": price_label, "amount": stars_amount}],
         "subscription_period": TELEGRAM_SUBSCRIPTION_PERIOD_SEC,
     }
 

@@ -525,7 +525,7 @@ export default function App() {
 
   const handleCheckoutTelegram = useCallback(async () => {
     try {
-      const res = await createTelegramCheckoutApi();
+      const res = await createTelegramCheckoutApi(lang);
       if (res.invoiceUrl) {
         window.open(res.invoiceUrl, '_blank', 'noopener,noreferrer');
         showToast(t('settings.starsInvoiceOpened'));
@@ -533,7 +533,7 @@ export default function App() {
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('chat.serverError'));
     }
-  }, [showToast, t]);
+  }, [lang, showToast, t]);
 
   const handleCancelSubscription = useCallback(async () => {
     try {

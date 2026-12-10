@@ -418,6 +418,9 @@ async def handle_telegram_webhook(
         pq = update["pre_checkout_query"]
         query_id = str(pq.get("id") or "")
         currency = str(pq.get("currency") or "")
+        raw_pq_from = pq.get("from")
+        pq_from: dict[str, Any] = raw_pq_from if isinstance(raw_pq_from, dict) else {}
+        pq_lang = telegram_bot.resolve_bot_lang(pq_from.get("language_code"))
         uid = verify_telegram_invoice_payload(pq.get("invoice_payload"))
         raw_amount = pq.get("total_amount")
         amount_ok = (
@@ -427,11 +430,18 @@ async def handle_telegram_webhook(
         )
         valid = bool(query_id and currency == "XTR" and uid and amount_ok)
         if not valid:
-            err_msg = (
-                "Сума оплати не відповідає актуальному тарифу. Оновіть сторінку та створіть інвойс повторно."
-                if (query_id and currency == "XTR" and uid and not amount_ok)
-                else "Недійсний запит оплати. Оформіть інвойс повторно на сайті."
-            )
+            if query_id and currency == "XTR" and uid and not amount_ok:
+                err_msg = (
+                    "Payment amount does not match the current plan price. Please refresh the page and create a new invoice."
+                    if pq_lang == "en"
+                    else "Сума оплати не відповідає актуальному тарифу. Оновіть сторінку та створіть інвойс повторно."
+                )
+            else:
+                err_msg = (
+                    "Invalid payment request. Please create a new invoice on the website."
+                    if pq_lang == "en"
+                    else "Недійсний запит оплати. Оформіть інвойс повторно на сайті."
+                )
         else:
             err_msg = None
         await answer_pre_checkout_query(
@@ -448,6 +458,9 @@ async def handle_telegram_webhook(
     from_user = msg.get("from") or {}
     tg_user_id = str(from_user.get("id") or "")
     tg_username = str(from_user.get("username") or "").strip() or None
+    msg_lang = telegram_bot.resolve_bot_lang(
+        from_user.get("language_code") if isinstance(from_user, dict) else None
+    )
     raw_chat = msg.get("chat")
     chat: dict[str, Any] = raw_chat if isinstance(raw_chat, dict) else {}
     chat_id = chat.get("id")
@@ -512,7 +525,7 @@ async def handle_telegram_webhook(
                 cancel_at_period_end=False,
             )
         if chat_id:
-            await telegram_bot.notify_payment_success(chat_id, period_end)
+            await telegram_bot.notify_payment_success(chat_id, period_end, lang=msg_lang)
         return {"ok": True, "type": "successful_payment", "userId": user_id}
 
     if isinstance(msg.get("refunded_payment"), dict):
@@ -551,7 +564,7 @@ async def handle_telegram_webhook(
                     )
                     downgraded = True
         if downgraded and chat_id:
-            await telegram_bot.notify_payment_refunded(chat_id)
+            await telegram_bot.notify_payment_refunded(chat_id, lang=msg_lang)
         return {"ok": True, "type": "refunded_payment", "userId": user_id}
 
     if isinstance(msg.get("text"), str) and chat_id:

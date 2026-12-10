@@ -830,3 +830,209 @@ async def test_refund_does_not_downgrade_patreon_and_cancel_error_handling(
     assert res["canceled"] is True
     assert res["cancelAtPeriodEnd"] is True
     assert store.subscriptions[TEST_USER_ID]["cancelAtPeriodEnd"] is True
+
+
+@pytest.mark.anyio
+async def test_bot_english_commands_status_and_notifications(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = _FakeBillingStore()
+    store.install(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    monkeypatch.setenv("TELEGRAM_SUPPORT_CONTACT", "@anki_en_support")
+    sent = _capture_sent_messages(monkeypatch)
+
+    answered: list[tuple[str, bool, str | None]] = []
+
+    async def fake_answer(query_id: str, ok: bool, error_message: str | None = None) -> None:
+        answered.append((query_id, ok, error_message))
+
+    monkeypatch.setattr(billing_service, "answer_pre_checkout_query", fake_answer)
+
+    with TestClient(main.app) as client:
+        for idx, cmd_text, lang_code in (
+            (301, "/start", "en"),
+            (302, "/help", "en-US"),
+            (303, "/paysupport", "de"),
+            (304, "/terms", "en"),
+            (305, "/privacy", "en"),
+            (306, "/status", "en"),
+            (307, "hello", "en"),
+        ):
+            r = _post_update(
+                client,
+                {
+                    "update_id": idx,
+                    "message": {
+                        "chat": {"id": 44001, "type": "private"},
+                        "from": {"id": 44001, "language_code": lang_code},
+                        "text": cmd_text,
+                    },
+                },
+            )
+            assert r.status_code == 200
+
+        # Active & canceled Pro status in English
+        await store.upsert_provider_link(
+            user_id=TEST_USER_ID,
+            provider="telegram_stars",
+            external_user_id="44001",
+            external_username="en_user",
+        )
+        exp = datetime(2027, 1, 15, 12, 0, tzinfo=UTC)
+        await store.upsert_subscription(
+            TEST_USER_ID,
+            plan="pro",
+            status="active",
+            billing_cycle="monthly",
+            provider="telegram_stars",
+            provider_customer_id="44001",
+            provider_subscription_id="charge_en_1",
+            current_period_start=datetime(2026, 12, 16, 12, 0, tzinfo=UTC),
+            current_period_end=exp,
+            cancel_at_period_end=False,
+        )
+        r_pro = _post_update(
+            client,
+            {
+                "update_id": 308,
+                "message": {
+                    "chat": {"id": 44001, "type": "private"},
+                    "from": {"id": 44001, "language_code": "en"},
+                    "text": "/status",
+                },
+            },
+        )
+        assert r_pro.status_code == 200
+
+        await store.set_subscription_cancel_at_period_end(TEST_USER_ID, True)
+        r_canceled = _post_update(
+            client,
+            {
+                "update_id": 309,
+                "message": {
+                    "chat": {"id": 44001, "type": "private"},
+                    "from": {"id": 44001, "language_code": "en"},
+                    "text": "/status",
+                },
+            },
+        )
+        assert r_canceled.status_code == 200
+
+        # pre_checkout_query error in English
+        compact_payload = sign_compact_uid(TEST_USER_ID, prefix="tg1")
+        r_low_pq = _post_update(
+            client,
+            {
+                "update_id": 310,
+                "pre_checkout_query": {
+                    "id": "pq_en_low",
+                    "from": {"id": 44001, "language_code": "en"},
+                    "currency": "XTR",
+                    "total_amount": 1,
+                    "invoice_payload": compact_payload,
+                },
+            },
+        )
+        assert r_low_pq.status_code == 200
+        assert r_low_pq.json()["approved"] is False
+
+        # successful_payment & refunded_payment notifications in English
+        r_sp = _post_update(
+            client,
+            {
+                "update_id": 311,
+                "message": {
+                    "chat": {"id": 44001, "type": "private"},
+                    "from": {"id": 44001, "language_code": "en"},
+                    "successful_payment": {
+                        "currency": "XTR",
+                        "total_amount": 250,
+                        "invoice_payload": compact_payload,
+                        "telegram_payment_charge_id": "tg_charge_en_1",
+                        "subscription_expiration_date": int(exp.timestamp()),
+                    },
+                },
+            },
+        )
+        assert r_sp.status_code == 200
+
+        r_rf = _post_update(
+            client,
+            {
+                "update_id": 312,
+                "message": {
+                    "chat": {"id": 44001, "type": "private"},
+                    "from": {"id": 44001, "language_code": "en"},
+                    "refunded_payment": {
+                        "currency": "XTR",
+                        "total_amount": 250,
+                        "invoice_payload": compact_payload,
+                        "telegram_payment_charge_id": "tg_charge_en_1",
+                    },
+                },
+            },
+        )
+        assert r_rf.status_code == 200
+
+    assert "Welcome to Anki AI Workspace!" in sent[0]["text"]
+    assert sent[0]["reply_markup"] == {
+        "inline_keyboard": [
+            [{"text": "🚀 Open Anki AI Workspace", "url": telegram_bot.get_app_url()}]
+        ]
+    }
+    assert "Bot commands reference" in sent[1]["text"]
+    assert "Payment Support (Telegram Stars)" in sent[2]["text"]
+    assert "@anki_en_support" in sent[2]["text"]
+    assert "Terms of Service" in sent[3]["text"]
+    assert "Privacy Policy" in sent[4]["text"]
+    assert "not linked to Anki AI Workspace yet" in sent[5]["text"]
+    assert "Use /start, /status" in sent[6]["text"]
+    assert "Subscription Status: Pro ✅" in sent[7]["text"]
+    assert "Jan 15, 2027" in sent[7]["text"]
+    assert "Auto-renewal is <b>active</b>" in sent[7]["text"]
+    assert "Auto-renewal is <b>disabled</b>" in sent[8]["text"]
+    assert "Payment amount does not match" in (answered[-1][2] or "")
+    assert "Payment successful! Pro activated ✅" in sent[9]["text"]
+    assert "Jan 15, 2027" in sent[9]["text"]
+    assert "Payment refunded" in sent[10]["text"]
+
+
+@pytest.mark.anyio
+async def test_english_invoice_and_multilang_commands(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:EN_TOKEN")
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    async def fake_post(
+        self: httpx.AsyncClient,
+        url: str,
+        *,
+        json: dict[str, Any] | None = None,
+    ) -> httpx.Response:
+        method = url.rsplit("/", 1)[-1]
+        calls.append((method, json or {}))
+        result: Any = "https://t.me/$EN_INVOICE" if method == "createInvoiceLink" else True
+        return httpx.Response(
+            status_code=200,
+            json={"ok": True, "result": result},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+
+    invoice_url = await create_stars_invoice_link(TEST_USER_ID, lang="en")
+    assert invoice_url == "https://t.me/$EN_INVOICE"
+    method, body = calls[0]
+    assert method == "createInvoiceLink"
+    assert body["title"] == "Anki AI Workspace Pro (30 days)"
+    assert "500 AI generations per month" in body["description"]
+    assert body["prices"] == [{"label": "Pro · 30 days", "amount": 250}]
+
+    await telegram_bot.set_my_commands()
+    cmd_calls = [c for c in calls if c[0] == "setMyCommands"]
+    assert len(cmd_calls) == 2
+    assert "language_code" not in cmd_calls[0][1]
+    assert cmd_calls[0][1]["commands"] == telegram_bot.BOT_COMMANDS_EN
+    assert cmd_calls[1][1]["language_code"] == "uk"
+    assert cmd_calls[1][1]["commands"] == telegram_bot.BOT_COMMANDS_UK

@@ -1357,12 +1357,17 @@ export async function syncPatreonApi(): Promise<{
   return apiJson('/api/billing/patreon/sync', { method: 'POST' });
 }
 
-export async function createTelegramCheckoutApi(): Promise<{
+export async function createTelegramCheckoutApi(
+  lang: 'uk' | 'en' = 'uk'
+): Promise<{
   invoiceUrl: string;
   starsAmount: number;
   periodDays: number;
 }> {
-  return apiJson('/api/billing/checkout/telegram', { method: 'POST' });
+  return apiJson('/api/billing/checkout/telegram', {
+    method: 'POST',
+    body: JSON.stringify({ lang }),
+  });
 }
 
 export async function cancelSubscriptionApi(): Promise<{

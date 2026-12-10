@@ -29,6 +29,10 @@ class PatreonCheckoutRequest(BaseModel):
     billingCycle: Literal["monthly", "yearly"] = "monthly"
 
 
+class TelegramCheckoutRequest(BaseModel):
+    lang: Literal["uk", "en"] = "uk"
+
+
 def _frontend_redirect_base() -> str:
     base = (os.getenv("FRONTEND_APP_URL") or "/").strip()
     return base.rstrip("/") or "/"
@@ -92,6 +96,7 @@ async def sync_patreon_endpoint(
 
 @router.post("/api/billing/checkout/telegram")
 async def create_telegram_checkout_endpoint(
+    body: TelegramCheckoutRequest | None = None,
     user_id: str = Depends(current_user_id),
 ) -> dict[str, Any]:
     """Створює інвойс-посилання Telegram Stars (250 XTR / 30 днів автопродовження)."""
@@ -100,8 +105,9 @@ async def create_telegram_checkout_endpoint(
             status_code=503,
             detail="Telegram Stars не налаштовано на сервері (відсутній TELEGRAM_BOT_TOKEN).",
         )
+    lang: Literal["uk", "en"] = body.lang if body else "uk"
     try:
-        invoice_url = await create_stars_invoice_link(user_id)
+        invoice_url = await create_stars_invoice_link(user_id, lang=lang)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Не вдалося створити інвойс Telegram Stars: {exc}") from exc
 
