@@ -324,8 +324,6 @@ async def get_chat_job_endpoint(
     user_id: str = Depends(current_user_id),
 ) -> dict[str, Any]:
     """Отримати стан або готовий результат фонової задачі генерації."""
-    _, reserved_period_key = await billing_service.check_and_reserve_generation(user_id)
-
     monitor = get_monitor()
     job = monitor.get_job(job_id, user_id=user_id)
     if not job:
@@ -336,8 +334,6 @@ async def get_chat_job_endpoint(
 @router.post("/api/chat/cancel")
 async def cancel_chat_endpoint(user_id: str = Depends(current_user_id)) -> dict[str, str]:
     """Переривання поточної генерації користувача."""
-    _, reserved_period_key = await billing_service.check_and_reserve_generation(user_id)
-
     monitor = get_monitor()
     cancelled = monitor.cancel_job(user_id)
     return {"status": "cancelled" if cancelled else "idle", "message": "Генерацію зупинено"}

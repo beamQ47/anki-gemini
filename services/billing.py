@@ -343,64 +343,65 @@ async def handle_patreon_webhook(
         event_id_header=event_id_header,
     )
 
-    user_id: str | None = None
-    if parsed["patreonUserId"]:
-        user_id = await database.find_user_id_by_provider_link("patreon", parsed["patreonUserId"])
-    if not user_id and parsed["email"]:
-        user_id = await database.find_user_id_by_auth_email(parsed["email"])
+    async with database.transaction():
+        user_id: str | None = None
+        if parsed["patreonUserId"]:
+            user_id = await database.find_user_id_by_provider_link("patreon", parsed["patreonUserId"])
+        if not user_id and parsed["email"]:
+            user_id = await database.find_user_id_by_auth_email(parsed["email"])
 
-    recorded = await database.record_payment_event(
-        provider="patreon",
-        provider_event_id=parsed["eventId"],
-        event_type=parsed["eventType"],
-        payload=payload,
-        user_id=user_id,
-    )
-    if not recorded:
-        return {"ok": True, "duplicate": True, "userId": user_id}
-
-    if not user_id:
-        return {"ok": True, "duplicate": False, "userId": None, "unmatched": True}
-
-    if parsed["patreonUserId"]:
-        await database.upsert_provider_link(
+        recorded = await database.record_payment_event(
+            provider="patreon",
+            provider_event_id=parsed["eventId"],
+            event_type=parsed["eventType"],
+            payload=payload,
             user_id=user_id,
-            provider="patreon",
-            external_user_id=parsed["patreonUserId"],
-            external_email=parsed["email"],
         )
+        if not recorded:
+            return {"ok": True, "duplicate": True, "userId": user_id}
 
-    action = parsed["action"]
-    if action == "activate":
-        await database.upsert_subscription(
-            user_id,
-            plan="pro",
-            status="active",
-            billing_cycle=parsed["billingCycle"] or "monthly",
-            provider="patreon",
-            provider_customer_id=parsed["patreonUserId"] or None,
-            provider_subscription_id=parsed["memberId"] or None,
-            current_period_start=parsed["periodStart"] or datetime.now(UTC),
-            current_period_end=parsed["periodEnd"] or (datetime.now(UTC) + timedelta(days=30)),
-            cancel_at_period_end=False,
-        )
-    elif action == "cancel":
-        await database.set_subscription_cancel_at_period_end(user_id, True)
-    else:
-        existing = await database.get_subscription(user_id)
-        if existing and existing.get("provider") in (None, "patreon"):
+        if not user_id:
+            return {"ok": True, "duplicate": False, "userId": None, "unmatched": True}
+
+        if parsed["patreonUserId"]:
+            await database.upsert_provider_link(
+                user_id=user_id,
+                provider="patreon",
+                external_user_id=parsed["patreonUserId"],
+                external_email=parsed["email"],
+            )
+
+        action = parsed["action"]
+        if action == "activate":
             await database.upsert_subscription(
                 user_id,
-                plan="free",
-                status="expired",
-                billing_cycle=existing.get("billingCycle"),
+                plan="pro",
+                status="active",
+                billing_cycle=parsed["billingCycle"] or "monthly",
                 provider="patreon",
-                provider_customer_id=parsed["patreonUserId"] or existing.get("providerCustomerId"),
-                provider_subscription_id=parsed["memberId"] or existing.get("providerSubscriptionId"),
-                current_period_start=existing.get("currentPeriodStart"),
-                current_period_end=existing.get("currentPeriodEnd"),
+                provider_customer_id=parsed["patreonUserId"] or None,
+                provider_subscription_id=parsed["memberId"] or None,
+                current_period_start=parsed["periodStart"] or datetime.now(UTC),
+                current_period_end=parsed["periodEnd"] or (datetime.now(UTC) + timedelta(days=30)),
                 cancel_at_period_end=False,
             )
+        elif action == "cancel":
+            await database.set_subscription_cancel_at_period_end(user_id, True)
+        else:
+            existing = await database.get_subscription(user_id)
+            if existing and existing.get("provider") in (None, "patreon"):
+                await database.upsert_subscription(
+                    user_id,
+                    plan="free",
+                    status="expired",
+                    billing_cycle=existing.get("billingCycle"),
+                    provider="patreon",
+                    provider_customer_id=parsed["patreonUserId"] or existing.get("providerCustomerId"),
+                    provider_subscription_id=parsed["memberId"] or existing.get("providerSubscriptionId"),
+                    current_period_start=existing.get("currentPeriodStart"),
+                    current_period_end=existing.get("currentPeriodEnd"),
+                    cancel_at_period_end=False,
+                )
 
     return {"ok": True, "duplicate": False, "userId": user_id, "action": action}
 
@@ -418,11 +419,25 @@ async def handle_telegram_webhook(
         query_id = str(pq.get("id") or "")
         currency = str(pq.get("currency") or "")
         uid = verify_telegram_invoice_payload(pq.get("invoice_payload"))
-        valid = bool(query_id and currency == "XTR" and uid)
+        raw_amount = pq.get("total_amount")
+        amount_ok = (
+            isinstance(raw_amount, int)
+            and not isinstance(raw_amount, bool)
+            and raw_amount >= get_stars_amount()
+        )
+        valid = bool(query_id and currency == "XTR" and uid and amount_ok)
+        if not valid:
+            err_msg = (
+                "Сума оплати не відповідає актуальному тарифу. Оновіть сторінку та створіть інвойс повторно."
+                if (query_id and currency == "XTR" and uid and not amount_ok)
+                else "Недійсний запит оплати. Оформіть інвойс повторно на сайті."
+            )
+        else:
+            err_msg = None
         await answer_pre_checkout_query(
             query_id,
             ok=valid,
-            error_message=None if valid else "Недійсний запит оплати. Оформіть інвойс повторно на сайті.",
+            error_message=err_msg,
         )
         return {"ok": True, "type": "pre_checkout_query", "approved": valid}
 
@@ -442,32 +457,15 @@ async def handle_telegram_webhook(
         if sp.get("currency") != "XTR":
             return {"ok": True, "ignored": True}
 
+        raw_amount = sp.get("total_amount")
+        if (
+            not isinstance(raw_amount, int)
+            or isinstance(raw_amount, bool)
+            or raw_amount < get_stars_amount()
+        ):
+            return {"ok": True, "ignored": True, "reason": "invalid_amount"}
+
         charge_id = str(sp.get("telegram_payment_charge_id") or f"tg_{update.get('update_id', '')}")
-        user_id: str | None = verify_telegram_invoice_payload(sp.get("invoice_payload"))
-        if not user_id and tg_user_id:
-            user_id = await database.find_user_id_by_provider_link("telegram_stars", tg_user_id)
-
-        recorded = await database.record_payment_event(
-            provider="telegram_stars",
-            provider_event_id=f"sp:{charge_id}",
-            event_type="successful_payment",
-            payload=update,
-            user_id=user_id,
-        )
-        if not recorded:
-            return {"ok": True, "duplicate": True, "userId": user_id}
-
-        if not user_id:
-            return {"ok": True, "duplicate": False, "userId": None, "unmatched": True}
-
-        if tg_user_id:
-            await database.upsert_provider_link(
-                user_id=user_id,
-                provider="telegram_stars",
-                external_user_id=tg_user_id,
-                external_username=tg_username,
-            )
-
         now = datetime.now(UTC)
         exp_ts = sp.get("subscription_expiration_date")
         if isinstance(exp_ts, int | float) and exp_ts > 0:
@@ -475,18 +473,44 @@ async def handle_telegram_webhook(
         else:
             period_end = now + timedelta(seconds=TELEGRAM_SUBSCRIPTION_PERIOD_SEC)
 
-        await database.upsert_subscription(
-            user_id,
-            plan="pro",
-            status="active",
-            billing_cycle="monthly",
-            provider="telegram_stars",
-            provider_customer_id=tg_user_id or None,
-            provider_subscription_id=charge_id,
-            current_period_start=now,
-            current_period_end=period_end,
-            cancel_at_period_end=False,
-        )
+        async with database.transaction():
+            user_id: str | None = verify_telegram_invoice_payload(sp.get("invoice_payload"))
+            if not user_id and tg_user_id:
+                user_id = await database.find_user_id_by_provider_link("telegram_stars", tg_user_id)
+
+            recorded = await database.record_payment_event(
+                provider="telegram_stars",
+                provider_event_id=f"sp:{charge_id}",
+                event_type="successful_payment",
+                payload=update,
+                user_id=user_id,
+            )
+            if not recorded:
+                return {"ok": True, "duplicate": True, "userId": user_id}
+
+            if not user_id:
+                return {"ok": True, "duplicate": False, "userId": None, "unmatched": True}
+
+            if tg_user_id:
+                await database.upsert_provider_link(
+                    user_id=user_id,
+                    provider="telegram_stars",
+                    external_user_id=tg_user_id,
+                    external_username=tg_username,
+                )
+
+            await database.upsert_subscription(
+                user_id,
+                plan="pro",
+                status="active",
+                billing_cycle="monthly",
+                provider="telegram_stars",
+                provider_customer_id=tg_user_id or None,
+                provider_subscription_id=charge_id,
+                current_period_start=now,
+                current_period_end=period_end,
+                cancel_at_period_end=False,
+            )
         if chat_id:
             await telegram_bot.notify_payment_success(chat_id, period_end)
         return {"ok": True, "type": "successful_payment", "userId": user_id}
@@ -494,36 +518,40 @@ async def handle_telegram_webhook(
     if isinstance(msg.get("refunded_payment"), dict):
         rp = msg["refunded_payment"]
         charge_id = str(rp.get("telegram_payment_charge_id") or f"rf_{update.get('update_id', '')}")
-        user_id = verify_telegram_invoice_payload(rp.get("invoice_payload"))
-        if not user_id and tg_user_id:
-            user_id = await database.find_user_id_by_provider_link("telegram_stars", tg_user_id)
+        downgraded = False
+        async with database.transaction():
+            user_id = verify_telegram_invoice_payload(rp.get("invoice_payload"))
+            if not user_id and tg_user_id:
+                user_id = await database.find_user_id_by_provider_link("telegram_stars", tg_user_id)
 
-        recorded = await database.record_payment_event(
-            provider="telegram_stars",
-            provider_event_id=f"rf:{charge_id}",
-            event_type="refunded_payment",
-            payload=update,
-            user_id=user_id,
-        )
-        if not recorded:
-            return {"ok": True, "duplicate": True, "userId": user_id}
-
-        if user_id:
-            existing = await database.get_subscription(user_id)
-            await database.upsert_subscription(
-                user_id,
-                plan="free",
-                status="expired",
-                billing_cycle=existing.get("billingCycle") if existing else "monthly",
+            recorded = await database.record_payment_event(
                 provider="telegram_stars",
-                provider_customer_id=tg_user_id or (existing.get("providerCustomerId") if existing else None),
-                provider_subscription_id=charge_id,
-                current_period_start=existing.get("currentPeriodStart") if existing else None,
-                current_period_end=datetime.now(UTC),
-                cancel_at_period_end=False,
+                provider_event_id=f"rf:{charge_id}",
+                event_type="refunded_payment",
+                payload=update,
+                user_id=user_id,
             )
-            if chat_id:
-                await telegram_bot.notify_payment_refunded(chat_id)
+            if not recorded:
+                return {"ok": True, "duplicate": True, "userId": user_id}
+
+            if user_id:
+                existing = await database.get_subscription(user_id)
+                if existing is None or existing.get("provider") in (None, "telegram_stars"):
+                    await database.upsert_subscription(
+                        user_id,
+                        plan="free",
+                        status="expired",
+                        billing_cycle=existing.get("billingCycle") if existing else "monthly",
+                        provider="telegram_stars",
+                        provider_customer_id=tg_user_id or (existing.get("providerCustomerId") if existing else None),
+                        provider_subscription_id=charge_id,
+                        current_period_start=existing.get("currentPeriodStart") if existing else None,
+                        current_period_end=datetime.now(UTC),
+                        cancel_at_period_end=False,
+                    )
+                    downgraded = True
+        if downgraded and chat_id:
+            await telegram_bot.notify_payment_refunded(chat_id)
         return {"ok": True, "type": "refunded_payment", "userId": user_id}
 
     if isinstance(msg.get("text"), str) and chat_id:
@@ -550,7 +578,19 @@ async def cancel_user_subscription(user_id: str) -> dict[str, Any]:
         tg_user_id_raw = sub.get("providerCustomerId")
         charge_id = sub.get("providerSubscriptionId")
         if tg_user_id_raw and charge_id and is_telegram_stars_configured():
-            await cancel_telegram_star_subscription(int(tg_user_id_raw), str(charge_id))
+            try:
+                await cancel_telegram_star_subscription(int(tg_user_id_raw), str(charge_id))
+            except Exception as exc:
+                err_lower = str(exc).lower()
+                already_canceled = any(
+                    marker in err_lower
+                    for marker in ("already", "not found", "subscription_not_found", "canceled", "expired")
+                )
+                if not already_canceled:
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"Не вдалося вимкнути автопродовження в Telegram: {exc}",
+                    ) from exc
         updated = await database.set_subscription_cancel_at_period_end(user_id, True)
         return {
             "canceled": True,

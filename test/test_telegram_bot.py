@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -35,7 +36,12 @@ class _FakeBillingStore:
         self.provider_links: dict[tuple[str, str], dict[str, Any]] = {}
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        @asynccontextmanager
+        async def _noop_tx():
+            yield
+
         monkeypatch.setattr(database, "is_db_configured", lambda: True)
+        monkeypatch.setattr(database, "transaction", _noop_tx)
         monkeypatch.setattr(database, "get_subscription", self.get_subscription)
         monkeypatch.setattr(database, "upsert_subscription", self.upsert_subscription)
         monkeypatch.setattr(
@@ -119,6 +125,15 @@ class _FakeBillingStore:
         external_email: str | None = None,
         external_username: str | None = None,
     ) -> None:
+        stale_keys = [
+            key
+            for key, link in self.provider_links.items()
+            if key[1] == provider
+            and link["externalUserId"] == str(external_user_id)
+            and key[0] != user_id
+        ]
+        for key in stale_keys:
+            self.provider_links.pop(key, None)
         self.provider_links[(user_id, provider)] = {
             "userId": user_id,
             "provider": provider,
@@ -583,3 +598,181 @@ def test_compact_payload_precheckout_and_payment_webhook(monkeypatch: pytest.Mon
 
     assert len(sent) == 1
     assert "Оплата успішна" in sent[0]["text"]
+
+
+def test_stars_amount_validation_and_relinking(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _FakeBillingStore()
+    store.install(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    monkeypatch.setenv("TELEGRAM_PRO_STARS_AMOUNT", "250")
+    _capture_sent_messages(monkeypatch)
+
+    answered: list[tuple[str, bool, str | None]] = []
+
+    async def fake_answer(query_id: str, ok: bool, error_message: str | None = None) -> None:
+        answered.append((query_id, ok, error_message))
+
+    monkeypatch.setattr(billing_service, "answer_pre_checkout_query", fake_answer)
+
+    second_user_id = "22222222-2222-4222-8222-222222222222"
+    payload_u1 = sign_compact_uid(TEST_USER_ID, prefix="tg1")
+    payload_u2 = sign_compact_uid(second_user_id, prefix="tg1")
+
+    with TestClient(main.app) as client:
+        # 1. Занижена сума в pre_checkout_query відхиляється
+        r_low_pq = _post_update(
+            client,
+            {
+                "update_id": 201,
+                "pre_checkout_query": {
+                    "id": "pq_low",
+                    "currency": "XTR",
+                    "total_amount": 1,
+                    "invoice_payload": payload_u1,
+                },
+            },
+        )
+        assert r_low_pq.status_code == 200
+        assert r_low_pq.json()["approved"] is False
+        assert answered[-1][0] == "pq_low"
+        assert answered[-1][1] is False
+
+        # 2. Занижена сума в successful_payment не видає Pro
+        r_low_sp = _post_update(
+            client,
+            {
+                "update_id": 202,
+                "message": {
+                    "chat": {"id": 99100, "type": "private"},
+                    "from": {"id": 99100, "username": "cheaper"},
+                    "successful_payment": {
+                        "currency": "XTR",
+                        "total_amount": 1,
+                        "invoice_payload": payload_u1,
+                        "telegram_payment_charge_id": "tg_charge_low",
+                    },
+                },
+            },
+        )
+        assert r_low_sp.status_code == 200
+        assert r_low_sp.json()["ignored"] is True
+        assert TEST_USER_ID not in store.subscriptions
+
+        # 3. Коректна оплата u1 і повторна оплата тим самим Telegram-акаунтом для u2
+        r_u1 = _post_update(
+            client,
+            {
+                "update_id": 203,
+                "message": {
+                    "chat": {"id": 99100, "type": "private"},
+                    "from": {"id": 99100, "username": "payer"},
+                    "successful_payment": {
+                        "currency": "XTR",
+                        "total_amount": 250,
+                        "invoice_payload": payload_u1,
+                        "telegram_payment_charge_id": "tg_charge_u1",
+                    },
+                },
+            },
+        )
+        assert r_u1.status_code == 200
+        assert store.subscriptions[TEST_USER_ID]["plan"] == "pro"
+
+        r_u2 = _post_update(
+            client,
+            {
+                "update_id": 204,
+                "message": {
+                    "chat": {"id": 99100, "type": "private"},
+                    "from": {"id": 99100, "username": "payer"},
+                    "successful_payment": {
+                        "currency": "XTR",
+                        "total_amount": 250,
+                        "invoice_payload": payload_u2,
+                        "telegram_payment_charge_id": "tg_charge_u2",
+                    },
+                },
+            },
+        )
+        assert r_u2.status_code == 200
+        assert store.subscriptions[second_user_id]["plan"] == "pro"
+        assert (TEST_USER_ID, "telegram_stars") not in store.provider_links
+        assert store.provider_links[(second_user_id, "telegram_stars")]["externalUserId"] == "99100"
+
+
+@pytest.mark.anyio
+async def test_refund_does_not_downgrade_patreon_and_cancel_error_handling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = _FakeBillingStore()
+    store.install(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    sent = _capture_sent_messages(monkeypatch)
+
+    await store.upsert_subscription(
+        TEST_USER_ID,
+        plan="pro",
+        status="active",
+        billing_cycle="monthly",
+        provider="patreon",
+        provider_customer_id="pat_1",
+        provider_subscription_id="mem_1",
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
+        cancel_at_period_end=False,
+    )
+
+    with TestClient(main.app) as client:
+        r_rf = _post_update(
+            client,
+            {
+                "update_id": 205,
+                "message": {
+                    "chat": {"id": 99200, "type": "private"},
+                    "from": {"id": 99200},
+                    "refunded_payment": {
+                        "currency": "XTR",
+                        "total_amount": 250,
+                        "invoice_payload": sign_compact_uid(TEST_USER_ID, prefix="tg1"),
+                        "telegram_payment_charge_id": "tg_charge_old",
+                    },
+                },
+            },
+        )
+        assert r_rf.status_code == 200
+        assert store.subscriptions[TEST_USER_ID]["plan"] == "pro"
+        assert store.subscriptions[TEST_USER_ID]["provider"] == "patreon"
+        assert sent == []
+
+    # Перевіряємо обробку помилок cancel_user_subscription для Telegram Stars
+    await store.upsert_subscription(
+        TEST_USER_ID,
+        plan="pro",
+        status="active",
+        billing_cycle="monthly",
+        provider="telegram_stars",
+        provider_customer_id="99200",
+        provider_subscription_id="tg_charge_active",
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
+        cancel_at_period_end=False,
+    )
+
+    async def fail_network(tg_uid: int, charge_id: str) -> bool:
+        raise ValueError("Telegram editUserStarSubscription failed (500): Internal Error")
+
+    monkeypatch.setattr(billing_service, "cancel_telegram_star_subscription", fail_network)
+    with pytest.raises(billing_service.HTTPException) as exc_info:
+        await billing_service.cancel_user_subscription(TEST_USER_ID)
+    assert exc_info.value.status_code == 502
+
+    async def already_canceled(tg_uid: int, charge_id: str) -> bool:
+        raise ValueError("Telegram editUserStarSubscription failed (400): Bad Request: SUBSCRIPTION_ALREADY_CANCELED")
+
+    monkeypatch.setattr(billing_service, "cancel_telegram_star_subscription", already_canceled)
+    res = await billing_service.cancel_user_subscription(TEST_USER_ID)
+    assert res["canceled"] is True
+    assert res["cancelAtPeriodEnd"] is True
+    assert store.subscriptions[TEST_USER_ID]["cancelAtPeriodEnd"] is True

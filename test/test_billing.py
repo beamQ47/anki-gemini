@@ -7,6 +7,7 @@ import hmac
 import json
 import os
 import sys
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -37,7 +38,12 @@ class FakeBillingStore:
         self.auth_emails: dict[str, str] = {}
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        @asynccontextmanager
+        async def _noop_tx():
+            yield
+
         monkeypatch.setattr(database, "is_db_configured", lambda: True)
+        monkeypatch.setattr(database, "transaction", _noop_tx)
         monkeypatch.setattr(database, "get_subscription", self.get_subscription)
         monkeypatch.setattr(database, "upsert_subscription", self.upsert_subscription)
         monkeypatch.setattr(
@@ -151,6 +157,15 @@ class FakeBillingStore:
         external_email: str | None = None,
         external_username: str | None = None,
     ) -> None:
+        stale_keys = [
+            key
+            for key, link in self.provider_links.items()
+            if key[1] == provider
+            and link["externalUserId"] == str(external_user_id)
+            and key[0] != user_id
+        ]
+        for key in stale_keys:
+            self.provider_links.pop(key, None)
         self.provider_links[(user_id, provider)] = {
             "userId": user_id,
             "provider": provider,
@@ -296,6 +311,13 @@ def test_chat_monthly_quota_refund_and_upload_limits(monkeypatch: pytest.MonkeyP
 
             # Помилка AI повертає списану генерацію
             store.usage[(TEST_USER_ID, period_key)] = 5
+
+            # Polling статусу задачі й скасування не списують місячну квоту
+            r_job = client.get("/api/chat/jobs/unknown-job")
+            assert r_job.status_code == 404
+            r_cancel = client.post("/api/chat/cancel")
+            assert r_cancel.status_code == 200
+            assert store.usage[(TEST_USER_ID, period_key)] == 5
 
             async def failing_ai(*args: Any, **kwargs: Any) -> str:
                 raise RuntimeError("AI down")

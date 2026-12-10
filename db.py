@@ -11,6 +11,9 @@ WHERE user_id = $1 (а для карток — перевірку, що коло
 
 import json
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
 from urllib.parse import quote
@@ -21,6 +24,7 @@ from fastapi import HTTPException
 from anki_ids import deck_anki_id, model_anki_id, model_name_for
 
 _pool: asyncpg.Pool | None = None
+_tx_conn: ContextVar[asyncpg.Connection | None] = ContextVar("db_tx_conn", default=None)
 
 
 def dsn() -> str:
@@ -97,6 +101,29 @@ async def close_pool() -> None:
                 await pool.close()
         except RuntimeError:
             pass
+
+
+async def _get_executor() -> asyncpg.Connection | asyncpg.Pool:
+    """Повертає активне транзакційне з'єднання або пул."""
+    con = _tx_conn.get()
+    if con is not None:
+        return con
+    return await get_pool()
+
+
+@asynccontextmanager
+async def transaction() -> AsyncIterator[None]:
+    """Виконує вкладені виклики db.* у межах єдиної PostgreSQL-транзакції."""
+    if _tx_conn.get() is not None or not is_db_configured():
+        yield
+        return
+    pool = await get_pool()
+    async with pool.acquire() as con, con.transaction():
+        token = _tx_conn.set(con)
+        try:
+            yield
+        finally:
+            _tx_conn.reset(token)
 
 
 # --- ПЕРЕТВОРЕННЯ РЯДКІВ У ФОРМАТ ФРОНТЕНДУ ---
@@ -1420,8 +1447,8 @@ def _subscription_to_dict(row: asyncpg.Record) -> dict[str, Any]:
 
 async def get_subscription(user_id: str) -> dict[str, Any] | None:
     """Повертає запис підписки користувача або None."""
-    pool = await get_pool()
-    row = await pool.fetchrow(
+    db_exec = await _get_executor()
+    row = await db_exec.fetchrow(
         """
         select user_id, plan, status, billing_cycle, provider,
                provider_customer_id, provider_subscription_id,
@@ -1449,8 +1476,8 @@ async def upsert_subscription(
     cancel_at_period_end: bool = False,
 ) -> dict[str, Any]:
     """Створює або оновлює підписку користувача."""
-    pool = await get_pool()
-    row = await pool.fetchrow(
+    db_exec = await _get_executor()
+    row = await db_exec.fetchrow(
         """
         insert into public.subscriptions (
             user_id, plan, status, billing_cycle, provider,
@@ -1494,8 +1521,8 @@ async def set_subscription_cancel_at_period_end(
     cancel: bool,
 ) -> dict[str, Any] | None:
     """Позначає підписку як скасовану наприкінці оплаченого періоду."""
-    pool = await get_pool()
-    row = await pool.fetchrow(
+    db_exec = await _get_executor()
+    row = await db_exec.fetchrow(
         """
         update public.subscriptions
            set cancel_at_period_end = $2,
@@ -1597,9 +1624,9 @@ async def record_payment_event(
     user_id: str | None = None,
 ) -> bool:
     """Записує платіжний вебхук ідемпотентно. Повертає False, якщо вже оброблено."""
-    pool = await get_pool()
+    db_exec = await _get_executor()
     raw_payload = json.dumps(payload, ensure_ascii=False, default=str)
-    inserted_id = await pool.fetchval(
+    inserted_id = await db_exec.fetchval(
         """
         insert into public.payment_events (provider, provider_event_id, user_id, event_type, payload)
         values ($1, $2, $3::uuid, $4, $5::jsonb)
@@ -1623,31 +1650,43 @@ async def upsert_provider_link(
     external_username: str | None = None,
 ) -> None:
     """Зберігає прив'язку локального user_id до зовнішнього акаунта Patreon / Telegram."""
-    pool = await get_pool()
-    await pool.execute(
-        """
-        insert into public.provider_links (
-            user_id, provider, external_user_id, external_email, external_username
+    async with transaction():
+        db_exec = await _get_executor()
+        await db_exec.execute(
+            """
+            delete from public.provider_links
+             where provider = $2
+               and external_user_id = $3
+               and user_id <> $1::uuid
+            """,
+            str(user_id),
+            provider,
+            str(external_user_id),
         )
-        values ($1::uuid, $2, $3, $4, $5)
-        on conflict (user_id, provider) do update
-            set external_user_id = excluded.external_user_id,
-                external_email = coalesce(excluded.external_email, public.provider_links.external_email),
-                external_username = coalesce(excluded.external_username, public.provider_links.external_username),
-                linked_at = now()
-        """,
-        str(user_id),
-        provider,
-        str(external_user_id),
-        external_email,
-        external_username,
-    )
+        await db_exec.execute(
+            """
+            insert into public.provider_links (
+                user_id, provider, external_user_id, external_email, external_username
+            )
+            values ($1::uuid, $2, $3, $4, $5)
+            on conflict (user_id, provider) do update
+                set external_user_id = excluded.external_user_id,
+                    external_email = coalesce(excluded.external_email, public.provider_links.external_email),
+                    external_username = coalesce(excluded.external_username, public.provider_links.external_username),
+                    linked_at = now()
+            """,
+            str(user_id),
+            provider,
+            str(external_user_id),
+            external_email,
+            external_username,
+        )
 
 
 async def get_provider_link(user_id: str, provider: str) -> dict[str, Any] | None:
     """Повертає прив'язку провайдера для user_id або None."""
-    pool = await get_pool()
-    row = await pool.fetchrow(
+    db_exec = await _get_executor()
+    row = await db_exec.fetchrow(
         """
         select user_id, provider, external_user_id, external_email, external_username, linked_at
           from public.provider_links
@@ -1670,8 +1709,8 @@ async def get_provider_link(user_id: str, provider: str) -> dict[str, Any] | Non
 
 async def find_user_id_by_provider_link(provider: str, external_user_id: str) -> str | None:
     """Шукає user_id за зовнішнім ID у Patreon / Telegram."""
-    pool = await get_pool()
-    val = await pool.fetchval(
+    db_exec = await _get_executor()
+    val = await db_exec.fetchval(
         """
         select user_id::text
           from public.provider_links
@@ -1688,8 +1727,8 @@ async def find_user_id_by_auth_email(email: str) -> str | None:
     cleaned = (email or "").strip().lower()
     if not cleaned:
         return None
-    pool = await get_pool()
-    val = await pool.fetchval(
+    db_exec = await _get_executor()
+    val = await db_exec.fetchval(
         """
         select id::text
           from auth.users

@@ -647,6 +647,22 @@ export default function App() {
     }
   }, [screen, refreshBillingStatus, showToast, t]);
 
+  // Auto-refresh billing status when user returns from Telegram Stars / external checkout
+  useEffect(() => {
+    if (screen !== 'workspace' || !accountSettingsOpen || accountSettingsTab !== 'billing') return;
+    const handleReturn = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshBillingStatus();
+      }
+    };
+    window.addEventListener('focus', handleReturn);
+    document.addEventListener('visibilitychange', handleReturn);
+    return () => {
+      window.removeEventListener('focus', handleReturn);
+      document.removeEventListener('visibilitychange', handleReturn);
+    };
+  }, [screen, accountSettingsOpen, accountSettingsTab, refreshBillingStatus]);
+
   // Poll process status while drawer is open or generating
   useEffect(() => {
     if (screen !== 'workspace') return;
