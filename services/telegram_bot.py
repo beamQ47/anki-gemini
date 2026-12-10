@@ -23,6 +23,7 @@ BOT_COMMANDS: list[dict[str, str]] = [
     {"command": "status", "description": "Перевірити статус Pro-підписки"},
     {"command": "paysupport", "description": "Підтримка щодо оплат і підписки"},
     {"command": "terms", "description": "Умови використання та підписки"},
+    {"command": "privacy", "description": "Політика конфіденційності"},
     {"command": "help", "description": "Довідка по командах бота"},
 ]
 
@@ -65,9 +66,7 @@ async def call_telegram_api(
         data: dict[str, Any] = raw if isinstance(raw, dict) else {}
         if resp.is_error or not data.get("ok"):
             desc = (
-                data.get("description")
-                or resp.reason_phrase
-                or "Невідома помилка Telegram Bot API"
+                data.get("description") or resp.reason_phrase or "Невідома помилка Telegram Bot API"
             )
             raise ValueError(f"Telegram {method} failed ({resp.status_code}): {desc}")
         return data
@@ -196,7 +195,7 @@ def _render_start_text() -> str:
         "1. Відкрийте веб-застосунок кнопкою нижче та увійдіть в акаунт.\n"
         "2. Перейдіть у <b>Профіль → Підписка</b> і виберіть оплату через <b>Telegram Stars</b>.\n"
         "3. Після оплати Pro активується миттєво, а ваш Telegram прив'яжеться автоматично.\n\n"
-        "Доступні команди: /status, /paysupport, /terms, /help"
+        "Доступні команди: /status, /paysupport, /terms, /privacy, /help"
     )
 
 
@@ -207,6 +206,7 @@ def _render_help_text() -> str:
         "• /status — перевірити поточний статус Pro-підписки\n"
         "• /paysupport — підтримка щодо оплат, автопродовження і повернень\n"
         "• /terms — умови використання та підписки Telegram Stars\n"
+        "• /privacy — політика конфіденційності та обробка даних\n"
         "• /help — показати цю довідку"
     )
 
@@ -234,6 +234,7 @@ def _render_paysupport_text() -> str:
 
 def _render_terms_text() -> str:
     pro = get_plan_limits("pro")
+    app_url = html.escape(get_app_url())
     return (
         "<b>Умови використання та підписки Pro</b>\n\n"
         f"• <b>Вартість:</b> {pro.stars_monthly} Telegram Stars за кожні 30 днів.\n"
@@ -244,7 +245,31 @@ def _render_terms_text() -> str:
         "• <b>Активація:</b> миттєво після підтвердження платежу в Telegram.\n"
         "• <b>Скасування:</b> при вимкненні автопродовження наступне списання не відбудеться, "
         "а Pro діятиме до завершення оплаченого періоду.\n"
-        "• <b>Повернення та спірні питання:</b> див. /paysupport."
+        "• <b>Повернення та спірні питання:</b> див. /paysupport.\n\n"
+        f"Повні умови використання: {app_url}/terms\n"
+        f"Політика конфіденційності: {app_url}/privacy"
+    )
+
+
+def _render_privacy_text() -> str:
+    app_url = html.escape(get_app_url())
+    contact = get_support_contact()
+    contact_line = (
+        f"• <b>Запит на видалення даних / підтримка:</b> {html.escape(contact)} (або /paysupport)\n"
+        if contact
+        else "• <b>Запит на видалення даних / підтримка:</b> скористайтеся командою /paysupport\n"
+    )
+    return (
+        "<b>Політика конфіденційності Anki AI Workspace</b>\n\n"
+        "• <b>Дані акаунта:</b> email, відображуване ім'я та ID користувача зберігаються у Supabase Auth.\n"
+        "• <b>Контент користувача:</b> колоди, картки, стилі та завантажені матеріали (PDF/зображення) "
+        "використовуються для генерації та збереження карток.\n"
+        "• <b>AI-провайдери:</b> запити та файли передаються для обробки вибраним моделям "
+        "(Google Gemini, Groq, OpenRouter) без продажу ваших даних третім сторонам.\n"
+        "• <b>Оплата Stars:</b> бот зберігає лише Telegram user ID, ID транзакції та статус підписки "
+        "без доступу до платіжних карток.\n"
+        f"{contact_line}\n"
+        f"Повна версія політики: {app_url}/privacy"
     )
 
 
@@ -309,9 +334,7 @@ async def handle_bot_message(message: dict[str, Any]) -> dict[str, Any]:
         return {"ok": True, "ignored": True}
 
     from_user = message.get("from")
-    tg_user_id = (
-        str(from_user.get("id") or "") if isinstance(from_user, dict) else ""
-    )
+    tg_user_id = str(from_user.get("id") or "") if isinstance(from_user, dict) else ""
 
     cmd = parse_command(text)
     if cmd == "start":
@@ -338,6 +361,14 @@ async def handle_bot_message(message: dict[str, Any]) -> dict[str, Any]:
         await send_message(chat_id, _render_terms_text())
         return {"ok": True, "type": "command", "command": "terms"}
 
+    if cmd == "privacy":
+        await send_message(
+            chat_id,
+            _render_privacy_text(),
+            reply_markup=build_open_app_keyboard(),
+        )
+        return {"ok": True, "type": "command", "command": "privacy"}
+
     if cmd == "status":
         status_text = await _render_status_text(tg_user_id)
         await send_message(
@@ -350,7 +381,7 @@ async def handle_bot_message(message: dict[str, Any]) -> dict[str, Any]:
     if chat_type == "private":
         await send_message(
             chat_id,
-            "Скористайтеся командами /start, /status, /paysupport або /terms, "
+            "Скористайтеся командами /start, /status, /paysupport, /terms або /privacy, "
             "або відкрийте веб-застосунок кнопкою нижче.",
             reply_markup=build_open_app_keyboard(),
         )

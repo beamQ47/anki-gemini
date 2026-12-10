@@ -5,9 +5,11 @@ import {
   Database,
   Download,
   ExternalLink,
+  FileText,
   LogOut,
   Moon,
   RefreshCw,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Sun,
@@ -18,6 +20,7 @@ import type { BillingStatus } from '../lib/api';
 import type { CardStyle } from './types';
 import { useI18n, type TranslationKey } from '../lib/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import type { LegalDocType } from './LegalModal';
 
 export type SettingsTab = 'profile' | 'billing' | 'appearance' | 'data';
 
@@ -43,6 +46,9 @@ interface AccountSettingsModalProps {
   onSyncPatreon?: () => Promise<void>;
   onCheckoutTelegram?: () => Promise<void>;
   onCancelSubscription?: () => Promise<void>;
+  onExportBackup?: () => void;
+  onClearCache?: () => void;
+  onOpenLegal?: (doc: LegalDocType) => void;
 }
 
 const NAV_TABS: { id: SettingsTab; labelKey: TranslationKey; icon: typeof User }[] = [
@@ -74,6 +80,9 @@ export function AccountSettingsModal({
   onSyncPatreon,
   onCheckoutTelegram,
   onCancelSubscription,
+  onExportBackup,
+  onClearCache,
+  onOpenLegal,
 }: AccountSettingsModalProps) {
   const { lang, t, fc } = useI18n();
   const [tab, setTab] = useState<SettingsTab>(initialTab ?? 'profile');
@@ -84,7 +93,6 @@ export function AccountSettingsModal({
   const [busyAction, setBusyAction] = useState<
     'patreon' | 'sync' | 'telegram' | 'cancel' | 'refresh' | null
   >(null);
-  const [compactCards, setCompactCards] = useState(false);
 
   useEffect(() => {
     setDisplayName(userDisplayName?.trim() || (userEmail ? userEmail.split('@')[0] : t('common.user')));
@@ -653,37 +661,6 @@ export function AccountSettingsModal({
                     ))}
                   </select>
                 </div>
-
-                <div className="pt-4 border-t border-black/[0.07] dark:border-white/[0.07] flex items-center justify-between gap-4">
-                  <div>
-                    <div className="text-sm font-medium text-[#18181B] dark:text-[#F1F3F4]">
-                      {t('settings.compactGridTitle')}
-                    </div>
-                    <div className="text-xs text-[#71717A] dark:text-[#8E929B]">
-                      {t('settings.compactGridSub')}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={compactCards}
-                    onClick={() => {
-                      setCompactCards((v) => !v);
-                      onNotify(t('settings.uiSaved'));
-                    }}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                      compactCards
-                        ? 'bg-[#2563EB] dark:bg-[#8AB4F8]'
-                        : 'bg-black/15 dark:bg-white/15'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white dark:bg-[#131314] transition-transform ${
-                        compactCards ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-                </div>
               </div>
             )}
 
@@ -703,7 +680,13 @@ export function AccountSettingsModal({
                   </div>
                   <button
                     type="button"
-                    onClick={() => onNotify(t('settings.backupToast'))}
+                    onClick={() => {
+                      if (onExportBackup) {
+                        onExportBackup();
+                      } else {
+                        onNotify(t('settings.backupDone'));
+                      }
+                    }}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#18181B] dark:text-[#E8EAED] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.12] rounded-xl transition-colors whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -722,11 +705,51 @@ export function AccountSettingsModal({
                   </div>
                   <button
                     type="button"
-                    onClick={() => onNotify(t('settings.clearCacheToast'))}
+                    onClick={() => {
+                      if (onClearCache) {
+                        onClearCache();
+                      } else {
+                        onNotify(t('settings.clearCacheDone'));
+                      }
+                    }}
                     className="px-3.5 py-2 text-xs font-medium text-[#52525B] dark:text-[#B0B5BE] border border-black/[0.08] dark:border-white/[0.08] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] rounded-xl transition-colors whitespace-nowrap"
                   >
                     {t('settings.clear')}
                   </button>
+                </div>
+
+                <div className="pt-4 border-t border-black/[0.07] dark:border-white/[0.07] space-y-2.5">
+                  <div className="text-xs font-medium text-[#52525B] dark:text-[#9AA0A6]">
+                    {t('settings.legalSection')}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href="/privacy"
+                      onClick={(e) => {
+                        if (onOpenLegal) {
+                          e.preventDefault();
+                          onOpenLegal('privacy');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl bg-white dark:bg-[#202126] border border-black/[0.08] dark:border-white/[0.08] text-[#18181B] dark:text-[#E8EAED] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] transition-colors"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#8AB4F8]" aria-hidden="true" />
+                      <span>{t('legal.privacyPolicy')}</span>
+                    </a>
+                    <a
+                      href="/terms"
+                      onClick={(e) => {
+                        if (onOpenLegal) {
+                          e.preventDefault();
+                          onOpenLegal('terms');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl bg-white dark:bg-[#202126] border border-black/[0.08] dark:border-white/[0.08] text-[#18181B] dark:text-[#E8EAED] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] transition-colors"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#8AB4F8]" aria-hidden="true" />
+                      <span>{t('legal.termsOfService')}</span>
+                    </a>
+                  </div>
                 </div>
               </div>
             )}

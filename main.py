@@ -4,10 +4,11 @@ import os
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 import db as database
 from api.routes import billing, chat, decks, health, notes, styles
@@ -38,9 +39,25 @@ async def lifespan(_: FastAPI):
     await close_http_client()
 
 
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Додає базові HTTP-заголовки безпеки до кожної відповіді."""
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=()",
+        )
+        return response
+
+
 app = FastAPI(lifespan=lifespan)
 
-# Observability middleware (order matters: RequestID first, then Logging, then Metrics)
+# Observability & security middleware
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(LoggingMiddleware)
 app.add_middleware(MetricsMiddleware)
@@ -84,14 +101,50 @@ if os.path.isdir(os.path.join(BASE_DIR, "js")):
     app.mount("/js", StaticFiles(directory=os.path.join(BASE_DIR, "js")), name="js")
 
 
+@app.get("/favicon.svg", include_in_schema=False)
+def favicon_svg() -> FileResponse:
+    svg_path = os.path.join(FRONTEND_DIST_DIR, "favicon.svg")
+    if not os.path.isfile(svg_path):
+        svg_path = os.path.join(BASE_DIR, "frontend", "public", "favicon.svg")
+    if not os.path.isfile(svg_path):
+        raise HTTPException(status_code=404, detail="Favicon не знайдено")
+    return FileResponse(svg_path, media_type="image/svg+xml")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon_ico() -> FileResponse:
+    return favicon_svg()
+
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+def apple_touch_icon() -> FileResponse:
+    icon_path = os.path.join(FRONTEND_DIST_DIR, "apple-touch-icon.png")
+    if not os.path.isfile(icon_path):
+        icon_path = os.path.join(BASE_DIR, "frontend", "public", "apple-touch-icon.png")
+    if not os.path.isfile(icon_path):
+        raise HTTPException(status_code=404, detail="Apple touch icon не знайдено")
+    return FileResponse(icon_path, media_type="image/png")
+
+
 @app.get("/")
-def index():
+@app.get("/privacy")
+@app.get("/terms")
+def index() -> FileResponse:
     dist_index = os.path.join(FRONTEND_DIST_DIR, "index.html")
     if os.path.isfile(dist_index):
         return FileResponse(dist_index, media_type="text/html")
     return FileResponse(os.path.join(BASE_DIR, "index.html"), media_type="text/html")
 
 
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt() -> FileResponse:
+    path = os.path.join(FRONTEND_DIST_DIR, "robots.txt")
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="robots.txt не знайдено")
+    return FileResponse(path, media_type="text/plain")
+
+
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

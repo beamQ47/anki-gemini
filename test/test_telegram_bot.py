@@ -82,7 +82,8 @@ class _FakeBillingStore:
             "billingCycle": billing_cycle,
             "provider": provider,
             "providerCustomerId": provider_customer_id or prev.get("providerCustomerId"),
-            "providerSubscriptionId": provider_subscription_id or prev.get("providerSubscriptionId"),
+            "providerSubscriptionId": provider_subscription_id
+            or prev.get("providerSubscriptionId"),
             "currentPeriodStart": current_period_start,
             "currentPeriodEnd": current_period_end,
             "cancelAtPeriodEnd": cancel_at_period_end,
@@ -266,6 +267,53 @@ def test_bot_start_and_help_commands(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "/status" in help_msg["text"]
     assert "/paysupport" in help_msg["text"]
     assert "/terms" in help_msg["text"]
+    assert "/privacy" in help_msg["text"]
+
+
+def test_bot_privacy_command_and_public_legal_routes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    monkeypatch.setenv("FRONTEND_APP_URL", "https://example.com/app/")
+    monkeypatch.setenv("TELEGRAM_SUPPORT_CONTACT", "@anki_support")
+    sent = _capture_sent_messages(monkeypatch)
+
+    assert any(c.get("command") == "privacy" for c in telegram_bot.BOT_COMMANDS)
+
+    with TestClient(main.app) as client:
+        r_privacy_cmd = _post_update(
+            client,
+            {
+                "update_id": 1061,
+                "message": {
+                    "chat": {"id": 778, "type": "private"},
+                    "from": {"id": 778},
+                    "text": "/privacy",
+                },
+            },
+        )
+        assert r_privacy_cmd.status_code == 200
+        assert r_privacy_cmd.json() == {"ok": True, "type": "command", "command": "privacy"}
+
+        r_privacy_page = client.get("/privacy")
+        assert r_privacy_page.status_code == 200
+        assert "text/html" in r_privacy_page.headers.get("content-type", "")
+        assert r_privacy_page.headers.get("x-content-type-options") == "nosniff"
+        assert r_privacy_page.headers.get("x-frame-options") == "DENY"
+        assert r_privacy_page.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+        assert "permissions-policy" in r_privacy_page.headers
+
+        r_terms_page = client.get("/terms")
+        assert r_terms_page.status_code == 200
+        assert "text/html" in r_terms_page.headers.get("content-type", "")
+
+    assert len(sent) == 1
+    assert "https://example.com/app/privacy" in sent[0]["text"]
+    assert "@anki_support" in sent[0]["text"]
+    assert sent[0]["reply_markup"] == {
+        "inline_keyboard": [
+            [{"text": "🚀 Відкрити Anki AI Workspace", "url": "https://example.com/app"}]
+        ]
+    }
 
 
 def test_bot_paysupport_and_terms_commands(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -530,7 +578,11 @@ async def test_create_stars_invoice_link_redacts_token_on_error(
     ) -> httpx.Response:
         return httpx.Response(
             status_code=400,
-            json={"ok": False, "error_code": 400, "description": "Bad Request: INVOICE_PAYLOAD_INVALID"},
+            json={
+                "ok": False,
+                "error_code": 400,
+                "description": "Bad Request: INVOICE_PAYLOAD_INVALID",
+            },
             request=httpx.Request("POST", url),
         )
 
@@ -769,7 +821,9 @@ async def test_refund_does_not_downgrade_patreon_and_cancel_error_handling(
     assert exc_info.value.status_code == 502
 
     async def already_canceled(tg_uid: int, charge_id: str) -> bool:
-        raise ValueError("Telegram editUserStarSubscription failed (400): Bad Request: SUBSCRIPTION_ALREADY_CANCELED")
+        raise ValueError(
+            "Telegram editUserStarSubscription failed (400): Bad Request: SUBSCRIPTION_ALREADY_CANCELED"
+        )
 
     monkeypatch.setattr(billing_service, "cancel_telegram_star_subscription", already_canceled)
     res = await billing_service.cancel_user_subscription(TEST_USER_ID)

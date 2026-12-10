@@ -3,6 +3,7 @@ import { AccountSettingsModal, type SettingsTab } from './demo/AccountSettingsMo
 import { ChatWorkspace } from './demo/ChatWorkspace';
 import { ConfirmModal } from './demo/ConfirmModal';
 import { DeckEditorModal } from './demo/DeckEditorModal';
+import { LegalModal, type LegalDocType } from './demo/LegalModal';
 import { LoginScreen, type AuthScreenMode, type AuthSubmitResult } from './demo/LoginScreen';
 import { PreviewModal } from './demo/PreviewModal';
 import { SaveDeckModal } from './demo/SaveDeckModal';
@@ -142,6 +143,13 @@ function loadInitialTheme(): boolean {
   return true;
 }
 
+function getLegalDocFromPathname(pathname: string): LegalDocType | null {
+  const clean = pathname.replace(/\/+$/, '');
+  if (clean === '/privacy' || clean.endsWith('/privacy')) return 'privacy';
+  if (clean === '/terms' || clean.endsWith('/terms')) return 'terms';
+  return null;
+}
+
 export default function App() {
   const { lang, t, fc } = useI18n();
   const [isDark, setIsDark] = useState<boolean>(loadInitialTheme);
@@ -185,6 +193,10 @@ export default function App() {
   const [processOpen, setProcessOpen] = useState(false);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [accountSettingsTab, setAccountSettingsTab] = useState<SettingsTab>('profile');
+  const [standaloneLegalDoc, setStandaloneLegalDoc] = useState<LegalDocType | null>(() =>
+    typeof window !== 'undefined' ? getLegalDocFromPathname(window.location.pathname) : null
+  );
+  const [legalModalDoc, setLegalModalDoc] = useState<LegalDocType | null>(null);
   const [billingStatus, setBillingStatus] = useState<BillingStatus | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -221,6 +233,14 @@ export default function App() {
       // ignore
     }
   }, [isDark]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setStandaloneLegalDoc(getLegalDocFromPathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -1480,6 +1500,71 @@ export default function App() {
     }
   };
 
+  const handleExportBackup = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      version: 1,
+      userEmail: userEmail || null,
+      decks,
+      styles,
+      chats,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `anki-ai-workspace-backup-${dateStamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(t('settings.backupDone'));
+  };
+
+  const handleClearCache = () => {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (
+          key &&
+          (key.startsWith(CHATS_STORAGE_PREFIX) || key.startsWith(SELECTED_STYLE_PREFIX))
+        ) {
+          keysToRemove.push(key);
+        }
+      }
+      for (const key of keysToRemove) {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const fresh = createFreshChat();
+    setChats([fresh]);
+    setActiveChatId(fresh.id);
+    showToast(t('settings.clearCacheDone'));
+  };
+
+  if (standaloneLegalDoc) {
+    return (
+      <LegalModal
+        doc={standaloneLegalDoc}
+        mode="page"
+        onChangeDoc={(next) => {
+          setStandaloneLegalDoc(next);
+          window.history.pushState(null, '', `/${next}`);
+        }}
+        onClose={() => {
+          setStandaloneLegalDoc(null);
+          window.history.pushState(null, '', '/');
+        }}
+      />
+    );
+  }
+
   if (screen === 'checking') {
     return (
       <div className="h-[100dvh] w-full flex items-center justify-center bg-[#F9F9F7] dark:bg-[#131314] text-[#71717A] dark:text-[#8E929B] text-sm">
@@ -1499,6 +1584,7 @@ export default function App() {
         onResendConfirmation={resendConfirmationEmail}
         onRequestPasswordReset={requestPasswordReset}
         onCompletePasswordReset={handleCompletePasswordReset}
+        onOpenLegal={(doc) => setLegalModalDoc(doc)}
       />
     ) : (
       <div className="relative flex h-full w-full overflow-hidden bg-[#F9F9F7] dark:bg-[#131314] text-[#18181B] dark:text-[#E8EAED]">
@@ -1742,6 +1828,16 @@ export default function App() {
         onSyncPatreon={handleSyncPatreon}
         onCheckoutTelegram={handleCheckoutTelegram}
         onCancelSubscription={handleCancelSubscription}
+        onExportBackup={handleExportBackup}
+        onClearCache={handleClearCache}
+        onOpenLegal={(doc) => setLegalModalDoc(doc)}
+      />
+
+      <LegalModal
+        doc={legalModalDoc}
+        mode="modal"
+        onChangeDoc={setLegalModalDoc}
+        onClose={() => setLegalModalDoc(null)}
       />
 
       <ConfirmModal

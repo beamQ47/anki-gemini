@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, MailCheck, Moon, Refr
 import { isEmailNotConfirmedError } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import type { LegalDocType } from './LegalModal';
 
 export type AuthScreenMode = 'login' | 'signup' | 'forgot' | 'reset_password';
 
@@ -26,6 +27,7 @@ interface LoginScreenProps {
   isPhoneFrame?: boolean;
   initialError?: string | null;
   initialMode?: AuthScreenMode;
+  onOpenLegal?: (doc: LegalDocType) => void;
 }
 
 export function LoginScreen({
@@ -38,6 +40,7 @@ export function LoginScreen({
   isPhoneFrame = false,
   initialError = null,
   initialMode = 'login',
+  onOpenLegal,
 }: LoginScreenProps) {
   const { t } = useI18n();
   const [mode, setMode] = useState<AuthScreenMode>(initialMode);
@@ -560,9 +563,37 @@ export function LoginScreen({
         )}
       </div>
 
-      {/* Quiet bottom caption */}
-      <div className="w-full max-w-5xl mx-auto text-center text-[11px] text-[#8A8F98] dark:text-[#6E737D]">
-        {t('auth.footerCaption')}
+      {/* Quiet bottom caption & legal links */}
+      <div className="w-full max-w-5xl mx-auto text-center text-[11px] text-[#8A8F98] dark:text-[#6E737D] space-y-1.5">
+        <div>
+          {t('auth.legalNoticeBefore')}{' '}
+          <a
+            href="/terms"
+            onClick={(e) => {
+              if (onOpenLegal) {
+                e.preventDefault();
+                onOpenLegal('terms');
+              }
+            }}
+            className="underline underline-offset-2 hover:text-[#18181B] dark:hover:text-[#E8EAED] transition-colors"
+          >
+            {t('legal.termsOfService')}
+          </a>{' '}
+          {t('auth.legalNoticeAnd')}{' '}
+          <a
+            href="/privacy"
+            onClick={(e) => {
+              if (onOpenLegal) {
+                e.preventDefault();
+                onOpenLegal('privacy');
+              }
+            }}
+            className="underline underline-offset-2 hover:text-[#18181B] dark:hover:text-[#E8EAED] transition-colors"
+          >
+            {t('legal.privacyPolicy')}
+          </a>
+        </div>
+        <div>{t('auth.footerCaption')}</div>
       </div>
     </div>
   );
