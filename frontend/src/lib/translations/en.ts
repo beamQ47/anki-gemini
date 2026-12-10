@@ -348,6 +348,16 @@ export const en: Record<TranslationKey, string> = {
   'saveDeck.rootOption': 'Root (top level)',
   'saveDeck.saveButton': 'Save {cards}',
 
+  // Create Deck Modal
+  'createDeck.title': 'New deck',
+  'createDeck.subdeckTitle': 'New subdeck',
+  'createDeck.subtitle': 'Enter a name for the new deck',
+  'createDeck.insideParent': 'Inside deck «{parent}»',
+  'createDeck.nameLabel': 'Deck name',
+  'createDeck.duplicateError': 'A deck with this name already exists at this level',
+  'createDeck.submit': 'Create',
+  'createDeck.creating': 'Creating…',
+
   // Deck Editor Modal
   'deckEditor.styleMeta': 'Style: {name}',
   'deckEditor.updatedMeta': 'Updated: {time}',

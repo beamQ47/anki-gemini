@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccountSettingsModal, type SettingsTab } from './demo/AccountSettingsModal';
 import { ChatWorkspace } from './demo/ChatWorkspace';
 import { ConfirmModal } from './demo/ConfirmModal';
+import { CreateDeckModal } from './demo/CreateDeckModal';
 import { DeckEditorModal } from './demo/DeckEditorModal';
 import { LegalModal, type LegalDocType } from './demo/LegalModal';
 import { LoginScreen, type AuthScreenMode, type AuthSubmitResult } from './demo/LoginScreen';
@@ -179,6 +180,7 @@ export default function App() {
   const [activeModel, setActiveModel] = useState<string>('gemini-3.1-flash-lite');
 
   const [editingDeck, setEditingDeck] = useState<DeckNode | null>(null);
+  const [createDeckModal, setCreateDeckModal] = useState<{ parentId: string | null } | null>(null);
   const [previewState, setPreviewState] = useState<{
     cards: Flashcard[];
     index: number;
@@ -1124,11 +1126,14 @@ export default function App() {
     showToast(t('toast.generationStopped'));
   };
 
-  const handleCreateDeck = async (parentId: string | null) => {
+  const handleCreateDeck = async (title: string, parentId: string | null): Promise<void> => {
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) return;
+
     const newDeck: DeckNode = {
       id: crypto.randomUUID(),
       parentId,
-      title: parentId ? t('toast.newSubdeck') : t('toast.newDeck'),
+      title: trimmedTitle,
       cardCount: 0,
       styleId: selectedStyleId || '',
       updatedAt: t('common.justNow'),
@@ -1137,19 +1142,13 @@ export default function App() {
       css: styles.find((s) => s.id === selectedStyleId)?.cssSnippet || '',
       templates: [],
     };
-    setDecks((prev) => [...prev, newDeck]);
-    setEditingDeck(newDeck);
-    if (window.innerWidth < 1024) setSidebarOpen(false);
 
-    try {
-      const saved = await createDeckApi(newDeck);
-      setDecks((prev) => prev.map((d) => (d.id === saved.id ? { ...saved, cards: d.cards } : d)));
-      showToast(t('toast.deckCreated'));
-    } catch (err) {
-      setDecks((prev) => prev.filter((d) => d.id !== newDeck.id));
-      setEditingDeck(null);
-      showToast(err instanceof Error ? err.message : t('toast.deckCreateFailed'));
-    }
+    const saved = await createDeckApi(newDeck);
+    const createdDeck: DeckNode = { ...saved, cards: [] };
+    setDecks((prev) => [...prev, createdDeck]);
+    setEditingDeck(createdDeck);
+    if (window.innerWidth < 1024) setSidebarOpen(false);
+    showToast(t('toast.deckCreated'));
   };
 
   const handleUpdateDeck = (updated: DeckNode) => {
@@ -1606,7 +1605,7 @@ export default function App() {
           onRequestDeleteChat={requestDeleteChat}
           onNewChat={handleNewChat}
           onCreateDeck={(parentId) => {
-            void handleCreateDeck(parentId);
+            setCreateDeckModal({ parentId });
           }}
           onRequestDeleteDeck={requestDeleteDeck}
           onExportDeck={(deck) => {
@@ -1848,6 +1847,14 @@ export default function App() {
         danger={confirmState?.danger}
         onConfirm={() => confirmState?.onConfirm()}
         onCancel={() => setConfirmState(null)}
+      />
+
+      <CreateDeckModal
+        open={Boolean(createDeckModal)}
+        initialParentId={createDeckModal?.parentId ?? null}
+        decks={decks}
+        onClose={() => setCreateDeckModal(null)}
+        onCreate={handleCreateDeck}
       />
 
       {toast && (

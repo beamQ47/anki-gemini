@@ -346,6 +346,16 @@ export const uk = {
   'saveDeck.rootOption': 'Корінь (верхній рівень)',
   'saveDeck.saveButton': 'Зберегти {cards}',
 
+  // Create Deck Modal
+  'createDeck.title': 'Нова колода',
+  'createDeck.subdeckTitle': 'Нова підколода',
+  'createDeck.subtitle': 'Введіть назву для нової колоди',
+  'createDeck.insideParent': 'Всередині колоди «{parent}»',
+  'createDeck.nameLabel': 'Назва колоди',
+  'createDeck.duplicateError': 'Колода з такою назвою вже існує на цьому рівні',
+  'createDeck.submit': 'Створити',
+  'createDeck.creating': 'Створення…',
+
   // Deck Editor Modal
   'deckEditor.styleMeta': 'Стиль: {name}',
   'deckEditor.updatedMeta': 'Оновлено: {time}',
