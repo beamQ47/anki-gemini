@@ -4,6 +4,11 @@ import { uk } from './translations/uk';
 import { en } from './translations/en';
 import {
   formatCount,
+  isQuotaModelReason,
+  localizeBackendMessage,
+  localizeModelReason,
+  localizeProcessEvent,
+  localizeQuotaHint,
   localizeStoredChatTitle,
   localizeStoredTimestamp,
   translate,
@@ -107,4 +112,96 @@ test('formatQuotaReset formats seconds, minutes, hours, next day, estimated pref
     'en'
   );
   assert.equal(tomorrowEn?.label, '≈ Resets tomorrow at 02:15 (in 14h 15m)');
+});
+
+test('localizeModelReason and isQuotaModelReason translate backend model reasons', () => {
+  assert.equal(localizeModelReason('503/перевантаження', 'en'), '503/overloaded');
+  assert.equal(localizeModelReason('503/перевантаження', 'uk'), '503/перевантаження');
+  assert.equal(localizeModelReason('429 квота', 'en'), '429 quota');
+  assert.equal(localizeModelReason('порожня відповідь', 'en'), 'empty response');
+  assert.equal(localizeModelReason('таймаут 30с', 'en'), 'timeout 30s');
+  assert.equal(localizeModelReason('зависла без відповіді (25с)', 'en'), 'stalled without response (25s)');
+  assert.equal(localizeModelReason('завеликий запит (~12000 ток.)', 'en'), 'request too large (~12000 tok.)');
+  assert.equal(localizeModelReason('немає GROQ_API_KEY', 'en'), 'missing GROQ_API_KEY');
+  assert.equal(localizeModelReason('не підтримує PDF', 'en'), 'PDF not supported');
+  assert.equal(localizeModelReason('не підтримує зображення', 'en'), 'images not supported');
+  assert.equal(localizeModelReason('Вимкнено користувачем', 'en'), 'Disabled by user');
+  assert.equal(localizeModelReason('config', 'en'), 'config error');
+  assert.equal(localizeModelReason('auth', 'en'), 'API auth error');
+  assert.equal(localizeModelReason('not_found', 'en'), 'model not found');
+
+  assert.equal(isQuotaModelReason('429 квота'), true);
+  assert.equal(isQuotaModelReason('429 quota'), true);
+  assert.equal(isQuotaModelReason('503/перевантаження'), false);
+});
+
+test('localizeProcessEvent translates backend event log entries for English UI', () => {
+  assert.equal(
+    localizeProcessEvent('Монітор процесів активовано. Черга моделей готова.', 'en'),
+    'Process monitor active. Model queue is ready.'
+  );
+  assert.equal(
+    localizeProcessEvent('Початок обробки: черга з 4 моделей', 'en'),
+    'Processing started: queue of 4 models'
+  );
+  assert.equal(
+    localizeProcessEvent('Режим universal: запит до gemini-2.5-flash (gemini)', 'en'),
+    'Cards mode: requesting gemini-2.5-flash (gemini)'
+  );
+  assert.equal(
+    localizeProcessEvent('gemini-2.5-flash: перевантаження → перемикання на groq/gpt-oss-120b', 'en'),
+    'gemini-2.5-flash: overloaded → switching to groq/gpt-oss-120b'
+  );
+  assert.equal(
+    localizeProcessEvent('gemini-2.5-flash: пропущено (429 квота) → перемикання на groq/gpt-oss-120b', 'en'),
+    'gemini-2.5-flash: skipped (429 quota) → switching to groq/gpt-oss-120b'
+  );
+  assert.equal(
+    localizeProcessEvent('Модель gemini-2.5-flash відповіла за 876 мс', 'en'),
+    'Model gemini-2.5-flash responded in 876 ms'
+  );
+  assert.equal(
+    localizeProcessEvent('Оновлено ланцюжок моделей (style)', 'en'),
+    'Model chain updated (Styles)'
+  );
+  assert.equal(
+    localizeProcessEvent('Ланцюжок моделей (усі режими) скинуто на базовий пресет', 'en'),
+    'Model chain (all modes) reset to default preset'
+  );
+  assert.equal(
+    localizeProcessEvent('Генерацію скасовано за запитом користувача', 'en'),
+    'Generation cancelled by user'
+  );
+});
+
+test('localizeBackendMessage and localizeQuotaHint localize backend errors and hints without altering arbitrary text', () => {
+  assert.equal(
+    localizeBackendMessage('Перевищено ліміт запитів. Спробуй знову через 12 с.', 'en'),
+    'Rate limit exceeded. Try again in 12s.'
+  );
+  assert.equal(
+    localizeBackendMessage(
+      'Вичерпано місячний ліміт (30/30 генерацій). Оновіть тариф до Pro або дочекайтеся скидання квоти.',
+      'en'
+    ),
+    'Monthly quota exhausted (30/30 generations). Upgrade to Pro or wait for the quota reset.'
+  );
+  assert.equal(
+    localizeBackendMessage('Файл завеликий для тарифу Free: максимум 8 МБ.', 'en'),
+    'File is too large for the Free plan: max 8 MB.'
+  );
+  assert.equal(
+    localizeBackendMessage(
+      'Усі моделі в ланцюжку зараз недоступні (503/таймаут). Це тимчасове перевантаження безкоштовного tier. Спробуй за кілька хвилин. Остання помилка: 503 UNAVAILABLE',
+      'en'
+    ),
+    'All models in the chain are currently unavailable (503/timeout). This is a temporary free-tier overload. Try again in a few minutes. Last error: 503 UNAVAILABLE'
+  );
+  assert.equal(localizeBackendMessage('Колоду не знайдено', 'en'), 'Deck not found');
+  assert.equal(localizeBackendMessage('Стиль не знайдено', 'en'), 'Style not found');
+  assert.equal(localizeBackendMessage('Колоду не знайдено', 'uk'), 'Колоду не знайдено');
+  assert.equal(localizeBackendMessage('Довільна відповідь AI', 'en'), 'Довільна відповідь AI');
+
+  assert.equal(localizeQuotaHint('250K TPM · 500/д', 'en'), '250K TPM · 500/d');
+  assert.equal(localizeQuotaHint('16K TPM · 14.4K/d', 'uk'), '16K TPM · 14.4K/д');
 });

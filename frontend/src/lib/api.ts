@@ -73,7 +73,7 @@ export class ApiError extends Error {
   }
 }
 
-import { getCurrentLang, translate, type Language } from './i18n';
+import { getCurrentLang, localizeBackendMessage, localizeQuotaHint, translate, type Language } from './i18n';
 
 export function isEmailNotConfirmedError(err: unknown): boolean {
   if (!err) return false;
@@ -643,22 +643,22 @@ export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<
       message?: string;
     };
     if (errBody.detail && typeof errBody.detail === 'object') {
-      const msg =
+      const rawMsg =
         typeof errBody.detail.message === 'string' && errBody.detail.message
           ? errBody.detail.message
           : translate('auth.err.serverError', { status: res.status });
       throw new ApiError(
-        msg,
+        localizeBackendMessage(rawMsg),
         res.status,
         typeof errBody.detail.code === 'string' ? errBody.detail.code : undefined,
         errBody.detail
       );
     }
-    const msg =
+    const rawMsg =
       (typeof errBody.detail === 'string' ? errBody.detail : '') ||
       errBody.message ||
       translate('auth.err.serverError', { status: res.status });
-    throw new ApiError(msg, res.status);
+    throw new ApiError(localizeBackendMessage(rawMsg), res.status);
   }
   return (await res.json()) as T;
 }
@@ -1156,19 +1156,21 @@ export async function fetchProcessStatusApi(): Promise<{
     const provider = ms?.provider || um?.provider || inferProviderFromName(name);
     const modelTier = ms?.tier || um?.tier;
     const lower = name.toLowerCase();
-    const quotaHint =
+    const quotaHint = localizeQuotaHint(
       ms?.quota_hint ||
-      um?.quota_hint ||
-      (provider === 'groq'
-        ? 'Groq Free LPU'
-        : provider === 'openrouter'
-          ? 'OpenRouter Free'
-          : lower.startsWith('gemma-')
-            ? '16K TPM · 14.4K/д'
-            : lower.includes('flash-lite')
-              ? '250K TPM · 500/д'
-              : '250K TPM · Free');
-    const roleLabel = idx === 0 ? translate('process.primary') : `Fallback #${idx}`;
+        um?.quota_hint ||
+        (provider === 'groq'
+          ? 'Groq Free LPU'
+          : provider === 'openrouter'
+            ? 'OpenRouter Free'
+            : lower.startsWith('gemma-')
+              ? '16K TPM · 14.4K/д'
+              : lower.includes('flash-lite')
+                ? '250K TPM · 500/д'
+                : '250K TPM · Free')
+    );
+    const roleLabel =
+      idx === 0 ? translate('process.primary') : translate('process.fallbackLabel', { n: idx });
     return {
       id: `m-${idx}`,
       name,

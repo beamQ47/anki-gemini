@@ -23,7 +23,7 @@ import type {
   StyleProposal,
 } from './demo/types';
 import { resolveFieldNames } from './lib/anki';
-import { formatCount, translate, useI18n } from './lib/i18n';
+import { formatCount, getCurrentLang, localizeBackendMessage, translate, useI18n } from './lib/i18n';
 import {
   ApiError,
   applyDeckOpsApi,
@@ -295,7 +295,9 @@ export default function App() {
       const replyText =
         generatedCards.length > 0 && isRawJsonReply
           ? translate('chat.generatedReply', { count: formatCount(generatedCards.length, 'cards') })
-          : response.reply || translate('chat.replyReceived');
+          : response.reply
+            ? localizeBackendMessage(response.reply)
+            : translate('chat.replyReceived');
 
       setChats((prev) =>
         prev.map((c) =>
@@ -309,7 +311,7 @@ export default function App() {
                     role: 'assistant',
                     text: replyText,
                     thoughts: response.thoughts || undefined,
-                    timestamp: new Date().toLocaleTimeString('uk-UA', {
+                    timestamp: new Date().toLocaleTimeString(getCurrentLang() === 'en' ? 'en-US' : 'uk-UA', {
                       hour: '2-digit',
                       minute: '2-digit',
                     }),
@@ -359,7 +361,9 @@ export default function App() {
           const msgText =
             job.status === 'cancelled'
               ? translate('chat.stoppedByUser')
-              : job.error || translate('chat.serverError');
+              : job.error
+                ? localizeBackendMessage(job.error)
+                : translate('chat.serverError');
           setChats((prev) =>
             prev.map((c) =>
               c.id === targetChatId
@@ -371,7 +375,7 @@ export default function App() {
                         id: `err-${Date.now()}`,
                         role: 'assistant',
                         text: msgText,
-                        timestamp: new Date().toLocaleTimeString('uk-UA', {
+                        timestamp: new Date().toLocaleTimeString(getCurrentLang() === 'en' ? 'en-US' : 'uk-UA', {
                           hour: '2-digit',
                           minute: '2-digit',
                         }),
@@ -543,12 +547,12 @@ export default function App() {
       }
       await refreshBillingStatus();
       if (res.message) {
-        showToast(res.message);
+        showToast(localizeBackendMessage(res.message, lang));
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : t('chat.serverError'));
+      showToast(err instanceof Error ? localizeBackendMessage(err.message, lang) : t('chat.serverError'));
     }
-  }, [refreshBillingStatus, showToast, t]);
+  }, [lang, refreshBillingStatus, showToast, t]);
 
   // Persist chats per user
   useEffect(() => {
@@ -914,7 +918,7 @@ export default function App() {
     attachmentName?: string,
     file?: File
   ) => {
-    const nowShort = new Date().toLocaleTimeString('uk-UA', {
+    const nowShort = new Date().toLocaleTimeString(getCurrentLang() === 'en' ? 'en-US' : 'uk-UA', {
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -1005,7 +1009,7 @@ export default function App() {
       const errMsg = aborted
         ? t('chat.stoppedByUser')
         : err instanceof Error
-          ? err.message
+          ? localizeBackendMessage(err.message)
           : t('chat.serverError');
 
       setChats((prev) =>
@@ -1019,7 +1023,7 @@ export default function App() {
                     id: `err-${Date.now()}`,
                     role: 'assistant',
                     text: errMsg,
-                    timestamp: new Date().toLocaleTimeString('uk-UA', {
+                    timestamp: new Date().toLocaleTimeString(getCurrentLang() === 'en' ? 'en-US' : 'uk-UA', {
                       hour: '2-digit',
                       minute: '2-digit',
                     }),
@@ -1083,7 +1087,7 @@ export default function App() {
         setModeChains(res.modes);
       }
       await refreshProcessStatus();
-      showToast(t('toast.chainSaved', { mode }));
+      showToast(t('toast.chainSaved', { mode: t(`process.tab.${mode}`) }));
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('toast.chainSaveFailed'));
     } finally {
@@ -1100,7 +1104,7 @@ export default function App() {
         setModeChains(res.modes);
       }
       await refreshProcessStatus();
-      showToast(t('toast.chainReset', { mode }));
+      showToast(t('toast.chainReset', { mode: t(`process.tab.${mode}`) }));
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('toast.chainResetFailed'));
     } finally {

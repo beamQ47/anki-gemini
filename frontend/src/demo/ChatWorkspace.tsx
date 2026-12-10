@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { MathText } from '../lib/math';
 import { buildPreviewRender, cardEntries, isFieldEmpty, resolveFieldNames } from '../lib/anki';
-import { localizeStoredChatTitle, localizeStoredTimestamp, translate, useI18n, type Language } from '../lib/i18n';
+import { localizeModelReason, localizeStoredChatTitle, localizeStoredTimestamp, translate, useI18n, type Language } from '../lib/i18n';
 import { formatModelDisplayName } from '../lib/modelDisplay';
 import { AnkiCardFrame } from './AnkiCardFrame';
 import type {
@@ -996,7 +996,7 @@ function looksLikeReadyCardsText(text: string): boolean {
                             {failedChain
                               .map((m) =>
                                 m.reason
-                                  ? `${formatModelDisplayName(m.name, lang)} (${m.reason})`
+                                  ? `${formatModelDisplayName(m.name, lang)} (${localizeModelReason(m.reason, lang)})`
                                   : formatModelDisplayName(m.name, lang)
                               )
                               .join(' → ')}{' '}

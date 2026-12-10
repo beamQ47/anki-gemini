@@ -2,7 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Clock, GripVertical, HelpCircle, ImagePlus, Pencil, Plus, RefreshCw, RotateCcw, Search, Sparkles, Square, Trash2, X } from 'lucide-react';
 import { buildPreviewRender, describeStyleCss } from '../lib/anki';
 import type { AvailableModelSpec, ModeChainInfo, ProviderAvailability } from '../lib/api';
-import { useI18n, type TranslationKey } from '../lib/i18n';
+import {
+  isQuotaModelReason,
+  localizeModelReason,
+  localizeProcessEvent,
+  localizeQuotaHint,
+  useI18n,
+  type TranslationKey,
+} from '../lib/i18n';
 import { formatModelCapabilities, formatModelDisplayName, formatQuotaReset } from '../lib/modelDisplay';
 import { AnkiCardFrame } from './AnkiCardFrame';
 import type { BrainMode, CardStyle, Flashcard, ModelChainEntry, ProcessEvent } from './types';
@@ -533,8 +540,12 @@ export function ProcessDrawer({
         const live = isLiveMode ? liveStatusByName.get(m.name) : undefined;
         const provider = m.provider || live?.provider || inferProvider(m.name);
         const modelTier = m.tier || live?.modelTier;
-        const hint = m.quota_hint || (provider === 'groq' ? 'Groq Free' : provider === 'openrouter' ? 'OpenRouter Free' : 'Gemini Free');
-        const roleLabel = idx === 0 ? t('process.primary') : `Fallback #${idx}`;
+        const hint = localizeQuotaHint(
+          m.quota_hint ||
+            (provider === 'groq' ? 'Groq Free' : provider === 'openrouter' ? 'OpenRouter Free' : 'Gemini Free'),
+          lang
+        );
+        const roleLabel = idx === 0 ? t('process.primary') : t('process.fallbackLabel', { n: idx });
         return {
           id: `${selectedMode}-${idx}`,
           name: m.name,
@@ -551,7 +562,7 @@ export function ProcessDrawer({
       });
     }
     return modelChain;
-  }, [modeChains, selectedMode, activeBrainMode, isGenerating, modelChain, liveStatusByName, t]);
+  }, [modeChains, selectedMode, activeBrainMode, isGenerating, modelChain, liveStatusByName, t, lang]);
 
   const currentModeIsCustom = modeChains?.[selectedMode]?.is_custom ?? (selectedMode === activeBrainMode ? isCustomChain : false);
 
@@ -704,7 +715,7 @@ export function ProcessDrawer({
             <div className="p-4 rounded-xl bg-white dark:bg-[#202227] border border-[#2563EB]/30 dark:border-[#8AB4F8]/30 flex items-center justify-between gap-3">
               <div className="space-y-0.5 min-w-0">
                 <div className="text-xs font-semibold text-[#18181B] dark:text-[#F1F3F4]">
-                  {t('process.activeGeneration', { mode: activeBrainMode })}
+                  {t('process.activeGeneration', { mode: t(`process.tab.${activeBrainMode}`) })}
                 </div>
                 <div className="text-[11px] text-[#71717A] dark:text-[#9AA0A6] truncate" title={activeModel}>
                   {t('process.modelLabel')}{' '}
@@ -929,7 +940,7 @@ export function ProcessDrawer({
                 const quotaInfo = formatQuotaReset(model.quotaStatus, nowMs, lang);
                 const isQuotaExhausted = Boolean(isEnabled && quotaInfo && model.state !== 'active');
                 const showInlineReason =
-                  Boolean(model.reason) && !(isQuotaExhausted && model.reason === '429 квота');
+                  Boolean(model.reason) && !(isQuotaExhausted && isQuotaModelReason(model.reason));
                 return (
                   <div
                     key={model.name || model.id}
@@ -982,7 +993,7 @@ export function ProcessDrawer({
                           )}
                           {showInlineReason ? (
                             <span className="text-[10px] text-[#71717A] dark:text-[#8E929B] truncate">
-                              · {model.reason}
+                              · {localizeModelReason(model.reason, lang)}
                             </span>
                           ) : idx === 0 && !isQuotaExhausted ? (
                             <span className="text-[10px] text-[#71717A] dark:text-[#8E929B]">
@@ -1248,7 +1259,7 @@ export function ProcessDrawer({
                           : 'text-[#52525B] dark:text-[#9AA0A6]'
                     }
                   >
-                    {ev.message}
+                    {localizeProcessEvent(ev.message, lang)}
                   </span>
                 </div>
               ))}
