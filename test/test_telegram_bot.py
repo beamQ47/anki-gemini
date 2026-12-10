@@ -7,6 +7,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -14,8 +15,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import db as database
 import main
+from services import billing as billing_service
 from services import telegram_bot
-from services.payments.signing import sign_state
+from services.payments.signing import sign_compact_uid, sign_state
+from services.payments.telegram_stars import (
+    create_stars_invoice_link,
+    verify_telegram_invoice_payload,
+)
 
 TEST_USER_ID = "11111111-1111-4111-8111-111111111111"
 
@@ -477,3 +483,103 @@ def test_bot_payment_notifications(monkeypatch: pytest.MonkeyPatch) -> None:
     assert datetime.fromtimestamp(exp_ts, tz=UTC).strftime("%d.%m.%Y") in sent[0]["text"]
     assert sent[0]["reply_markup"] is not None
     assert "Платіж повернено" in sent[1]["text"]
+
+
+def test_compact_invoice_payload_length_and_verification(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:SECRET_TOKEN")
+    payload = sign_compact_uid(TEST_USER_ID, prefix="tg1")
+    assert len(payload.encode("utf-8")) <= 128
+    assert verify_telegram_invoice_payload(payload) == TEST_USER_ID
+    tampered_uid = payload.replace(TEST_USER_ID, "22222222-2222-4222-8222-222222222222")
+    assert verify_telegram_invoice_payload(tampered_uid) is None
+    prefix, uid, sig = payload.split(".", 2)
+    tampered_sig = f"{prefix}.{uid}.{'A' if sig[0] != 'A' else 'B'}{sig[1:]}"
+    assert verify_telegram_invoice_payload(tampered_sig) is None
+
+    legacy = sign_state({"uid": TEST_USER_ID, "p": "tg_pro"}, ttl_sec=3600)
+    assert verify_telegram_invoice_payload(legacy) == TEST_USER_ID
+
+
+@pytest.mark.anyio
+async def test_create_stars_invoice_link_redacts_token_on_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_token = "99999999:SUPER_SECRET_TOKEN_XYZ"
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", fake_token)
+
+    async def fake_post(
+        self: httpx.AsyncClient,
+        url: str,
+        *,
+        json: dict[str, Any] | None = None,
+    ) -> httpx.Response:
+        return httpx.Response(
+            status_code=400,
+            json={"ok": False, "error_code": 400, "description": "Bad Request: INVOICE_PAYLOAD_INVALID"},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+
+    with pytest.raises(ValueError) as exc_info:
+        await create_stars_invoice_link(TEST_USER_ID)
+
+    msg = str(exc_info.value)
+    assert "INVOICE_PAYLOAD_INVALID" in msg
+    assert fake_token not in msg
+
+
+def test_compact_payload_precheckout_and_payment_webhook(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _FakeBillingStore()
+    store.install(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "tg_secret_bot")
+    sent = _capture_sent_messages(monkeypatch)
+
+    answered: list[tuple[str, bool]] = []
+
+    async def fake_answer(query_id: str, ok: bool, error_message: str | None = None) -> None:
+        answered.append((query_id, ok))
+
+    monkeypatch.setattr(billing_service, "answer_pre_checkout_query", fake_answer)
+
+    compact_payload = sign_compact_uid(TEST_USER_ID, prefix="tg1")
+    with TestClient(main.app) as client:
+        r_pre = _post_update(
+            client,
+            {
+                "update_id": 114,
+                "pre_checkout_query": {
+                    "id": "pq_compact_1",
+                    "currency": "XTR",
+                    "total_amount": 250,
+                    "invoice_payload": compact_payload,
+                },
+            },
+        )
+        assert r_pre.status_code == 200
+        assert r_pre.json() == {"ok": True, "type": "pre_checkout_query", "approved": True}
+        assert answered == [("pq_compact_1", True)]
+
+        r_sp = _post_update(
+            client,
+            {
+                "update_id": 115,
+                "message": {
+                    "chat": {"id": 99002, "type": "private"},
+                    "from": {"id": 99002, "username": "compact_payer"},
+                    "successful_payment": {
+                        "currency": "XTR",
+                        "total_amount": 250,
+                        "invoice_payload": compact_payload,
+                        "telegram_payment_charge_id": "tg_charge_compact_1",
+                    },
+                },
+            },
+        )
+        assert r_sp.status_code == 200
+        assert r_sp.json()["type"] == "successful_payment"
+        assert store.subscriptions[TEST_USER_ID]["plan"] == "pro"
+
+    assert len(sent) == 1
+    assert "Оплата успішна" in sent[0]["text"]

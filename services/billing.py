@@ -31,6 +31,7 @@ from services.payments.telegram_stars import (
     cancel_telegram_star_subscription,
     get_stars_amount,
     is_telegram_stars_configured,
+    verify_telegram_invoice_payload,
     verify_telegram_webhook_secret,
 )
 from services.plans import (
@@ -416,8 +417,8 @@ async def handle_telegram_webhook(
         pq = update["pre_checkout_query"]
         query_id = str(pq.get("id") or "")
         currency = str(pq.get("currency") or "")
-        payload_data = verify_state(pq.get("invoice_payload"), ignore_expiry=True)
-        valid = bool(query_id and currency == "XTR" and payload_data and payload_data.get("uid"))
+        uid = verify_telegram_invoice_payload(pq.get("invoice_payload"))
+        valid = bool(query_id and currency == "XTR" and uid)
         await answer_pre_checkout_query(
             query_id,
             ok=valid,
@@ -442,8 +443,7 @@ async def handle_telegram_webhook(
             return {"ok": True, "ignored": True}
 
         charge_id = str(sp.get("telegram_payment_charge_id") or f"tg_{update.get('update_id', '')}")
-        payload_data = verify_state(sp.get("invoice_payload"), ignore_expiry=True)
-        user_id: str | None = str(payload_data["uid"]) if payload_data and payload_data.get("uid") else None
+        user_id: str | None = verify_telegram_invoice_payload(sp.get("invoice_payload"))
         if not user_id and tg_user_id:
             user_id = await database.find_user_id_by_provider_link("telegram_stars", tg_user_id)
 
@@ -494,8 +494,7 @@ async def handle_telegram_webhook(
     if isinstance(msg.get("refunded_payment"), dict):
         rp = msg["refunded_payment"]
         charge_id = str(rp.get("telegram_payment_charge_id") or f"rf_{update.get('update_id', '')}")
-        payload_data = verify_state(rp.get("invoice_payload"), ignore_expiry=True)
-        user_id = str(payload_data["uid"]) if payload_data and payload_data.get("uid") else None
+        user_id = verify_telegram_invoice_payload(rp.get("invoice_payload"))
         if not user_id and tg_user_id:
             user_id = await database.find_user_id_by_provider_link("telegram_stars", tg_user_id)
 

@@ -58,3 +58,37 @@ def verify_state(token: str | None, *, ignore_expiry: bool = False) -> dict[str,
         return parsed
     except Exception:
         return None
+
+
+def sign_compact_uid(user_id: str, *, prefix: str = "tg1") -> str:
+    """Кодує user_id у компактний підписаний токен (до 128 байтів для Telegram invoice_payload)."""
+    uid = user_id.strip()
+    if not uid:
+        raise ValueError("user_id cannot be empty")
+    sig = hmac.new(
+        _get_signing_secret(),
+        f"{prefix}:{uid}".encode(),
+        hashlib.sha256,
+    ).digest()[:16]
+    return f"{prefix}.{uid}.{_b64url_encode(sig)}"
+
+
+def verify_compact_uid(token: str | None, *, prefix: str = "tg1") -> str | None:
+    """Перевіряє компактний підписаний токен і повертає user_id або None."""
+    if not token or token.count(".") != 2:
+        return None
+    try:
+        tok_prefix, uid, sig_part = token.split(".", 2)
+        if tok_prefix != prefix or not uid:
+            return None
+        expected_sig = hmac.new(
+            _get_signing_secret(),
+            f"{prefix}:{uid}".encode(),
+            hashlib.sha256,
+        ).digest()[:16]
+        actual_sig = _b64url_decode(sig_part)
+        if not hmac.compare_digest(expected_sig, actual_sig):
+            return None
+        return uid
+    except Exception:
+        return None

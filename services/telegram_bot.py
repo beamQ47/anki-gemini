@@ -58,15 +58,18 @@ async def call_telegram_api(
     url = f"https://api.telegram.org/bot{token}/{method}"
     async with httpx.AsyncClient(timeout=timeout) as client:
         resp = await client.post(url, json=payload or {})
-        resp.raise_for_status()
-        data: Any = resp.json()
-        if not isinstance(data, dict) or not data.get("ok"):
+        try:
+            raw: Any = resp.json()
+        except ValueError:
+            raw = {}
+        data: dict[str, Any] = raw if isinstance(raw, dict) else {}
+        if resp.is_error or not data.get("ok"):
             desc = (
                 data.get("description")
-                if isinstance(data, dict)
-                else "Невідома помилка Telegram Bot API"
+                or resp.reason_phrase
+                or "Невідома помилка Telegram Bot API"
             )
-            raise ValueError(f"Telegram {method} failed: {desc}")
+            raise ValueError(f"Telegram {method} failed ({resp.status_code}): {desc}")
         return data
 
 

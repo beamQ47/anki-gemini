@@ -8,7 +8,11 @@ from typing import Any
 
 import httpx
 
-from services.payments.signing import sign_state
+from services.payments.signing import (
+    sign_compact_uid,
+    verify_compact_uid,
+    verify_state,
+)
 from services.plans import get_pro_stars_amount
 
 TELEGRAM_SUBSCRIPTION_PERIOD_SEC = 30 * 86400  # 2592000 сек (30 днів)
@@ -39,6 +43,30 @@ def verify_telegram_webhook_secret(header_secret: str | None) -> bool:
     return hmac.compare_digest(expected, header_secret.strip())
 
 
+def verify_telegram_invoice_payload(payload: str | None) -> str | None:
+    """Перевіряє invoice_payload (новий компактний або legacy sign_state) і повертає user_id."""
+    uid = verify_compact_uid(payload, prefix="tg1")
+    if uid:
+        return uid
+    legacy = verify_state(payload, ignore_expiry=True)
+    if legacy and legacy.get("uid"):
+        return str(legacy["uid"])
+    return None
+
+
+def _parse_telegram_response(resp: httpx.Response, method: str) -> dict[str, Any]:
+    """Безпечно розбирає відповідь Telegram Bot API без витоку токена з URL."""
+    try:
+        raw: Any = resp.json()
+    except ValueError:
+        raw = {}
+    data: dict[str, Any] = raw if isinstance(raw, dict) else {}
+    if resp.is_error or not data.get("ok"):
+        desc = data.get("description") or resp.reason_phrase or "Невідома помилка Telegram API"
+        raise ValueError(f"Telegram {method} failed ({resp.status_code}): {desc}")
+    return data
+
+
 async def create_stars_invoice_link(user_id: str) -> str:
     """Створює посилання на оплату 30-денної автопідписки Pro в Telegram Stars (XTR)."""
     token = _bot_token()
@@ -46,7 +74,7 @@ async def create_stars_invoice_link(user_id: str) -> str:
         raise ValueError("Telegram Stars не налаштовано (відсутній TELEGRAM_BOT_TOKEN)")
 
     stars_amount = get_stars_amount()
-    payload = sign_state({"uid": user_id, "p": "tg_pro"}, ttl_sec=3600)
+    payload = sign_compact_uid(user_id, prefix="tg1")
     body = {
         "title": "Anki AI Workspace Pro (30 днів)",
         "description": "500 AI-генерацій на місяць і завантаження файлів до 25 МБ.",
@@ -60,12 +88,11 @@ async def create_stars_invoice_link(user_id: str) -> str:
     url = f"https://api.telegram.org/bot{token}/createInvoiceLink"
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.post(url, json=body)
-        resp.raise_for_status()
-        data = resp.json()
-        if not isinstance(data, dict) or not data.get("ok") or not data.get("result"):
-            desc = data.get("description") if isinstance(data, dict) else "Невідома помилка Telegram API"
-            raise ValueError(f"Telegram createInvoiceLink failed: {desc}")
-        return str(data["result"])
+        data = _parse_telegram_response(resp, "createInvoiceLink")
+        result = data.get("result")
+        if not result:
+            raise ValueError("Telegram createInvoiceLink failed: порожнє посилання на інвойс")
+        return str(result)
 
 
 async def answer_pre_checkout_query(
@@ -87,7 +114,7 @@ async def answer_pre_checkout_query(
     url = f"https://api.telegram.org/bot{token}/answerPreCheckoutQuery"
     async with httpx.AsyncClient(timeout=10.0) as client:
         resp = await client.post(url, json=body)
-        resp.raise_for_status()
+        _parse_telegram_response(resp, "answerPreCheckoutQuery")
 
 
 async def cancel_telegram_star_subscription(
@@ -107,6 +134,5 @@ async def cancel_telegram_star_subscription(
     }
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.post(url, json=body)
-        resp.raise_for_status()
-        data = resp.json()
-        return bool(isinstance(data, dict) and data.get("ok"))
+        data = _parse_telegram_response(resp, "editUserStarSubscription")
+        return bool(data.get("ok"))
