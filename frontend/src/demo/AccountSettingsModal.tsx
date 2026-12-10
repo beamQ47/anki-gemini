@@ -522,9 +522,11 @@ export function AccountSettingsModal({
                               ? `$${priceYearly.toFixed(2)} ${t('settings.perYear')}`
                               : `$${priceMonthly.toFixed(2)} ${t('settings.perMonth')}`}
                           </span>
-                          <div className="text-[10.5px] font-mono text-[#71717A] dark:text-[#8E929B] tabular-nums">
-                            {starsAmount} ⭐ {t('settings.per30Days')}
-                          </div>
+                          {billingCycle === 'monthly' && (
+                            <div className="text-[10.5px] font-mono text-[#71717A] dark:text-[#8E929B] tabular-nums">
+                              {starsAmount} ⭐ {t('settings.per30Days')}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <ul className="space-y-1.5 text-xs text-[#52525B] dark:text-[#A1A7B3]">
@@ -568,24 +570,26 @@ export function AccountSettingsModal({
                           <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         </button>
 
-                        <button
-                          type="button"
-                          disabled={busyAction !== null || !starsAvailable}
-                          title={!starsAvailable ? t('settings.providerNotConfigured') : undefined}
-                          onClick={async () => {
-                            if (!onCheckoutTelegram) return;
-                            setBusyAction('telegram');
-                            try {
-                              await onCheckoutTelegram();
-                            } finally {
-                              setBusyAction(null);
-                            }
-                          }}
-                          className="w-full py-2 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-xl border border-black/[0.1] dark:border-white/[0.1] text-[#18181B] dark:text-[#F1F3F4] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-                        >
-                          <span>{t('settings.payWithStars', { stars: starsAmount })}</span>
-                          <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        </button>
+                        {billingCycle === 'monthly' && (
+                          <button
+                            type="button"
+                            disabled={busyAction !== null || !starsAvailable}
+                            title={!starsAvailable ? t('settings.providerNotConfigured') : undefined}
+                            onClick={async () => {
+                              if (!onCheckoutTelegram) return;
+                              setBusyAction('telegram');
+                              try {
+                                await onCheckoutTelegram();
+                              } finally {
+                                setBusyAction(null);
+                              }
+                            }}
+                            className="w-full py-2 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-xl border border-black/[0.1] dark:border-white/[0.1] text-[#18181B] dark:text-[#F1F3F4] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <span>{t('settings.payWithStars', { stars: starsAmount })}</span>
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
