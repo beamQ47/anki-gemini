@@ -108,7 +108,7 @@ export function AccountSettingsModal({
   if (!open) return null;
 
   const plan: 'free' | 'pro' = billingStatus?.plan === 'pro' ? 'pro' : 'free';
-  const initials = (userEmail || 'AG').slice(0, 2).toUpperCase();
+  const initials = userEmail.trim() ? userEmail.trim().slice(0, 2).toUpperCase() : '?';
   const generationsUsed = billingStatus?.generationsUsed ?? 0;
   const generationsLimit = billingStatus?.generationsLimit ?? (plan === 'pro' ? 500 : 30);
   const maxUploadMb = billingStatus?.maxUploadMb ?? (plan === 'pro' ? 25 : 8);
@@ -128,8 +128,13 @@ export function AccountSettingsModal({
   const periodEndText = formatDate(billingStatus?.currentPeriodEnd);
   const providers = billingStatus?.providers;
   const patreonAvailable = Boolean(providers?.patreonEnabled);
+  const patreonConnected = Boolean(providers?.patreonConnected);
+  const patreonCampaignUrl = providers?.patreonCampaignUrl || null;
   const starsAvailable = Boolean(providers?.telegramStarsEnabled);
+  const telegramConnected = Boolean(providers?.telegramConnected);
   const starsAmount = providers?.starsAmount ?? 250;
+  const connectedBadgeClass =
+    'inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] font-medium rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400';
   const priceMonthly = providers?.priceMonthlyUsd ?? 4.99;
   const priceYearly = providers?.priceYearlyUsd ?? 44.99;
 
@@ -360,6 +365,23 @@ export function AccountSettingsModal({
                       <span>{t('settings.maxPdf', { size: t('common.mb', { n: maxUploadMb }) })}</span>
                     </div>
 
+                    {(patreonConnected || telegramConnected) && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {patreonConnected && (
+                          <span className={connectedBadgeClass}>
+                            <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>{t('settings.patreonConnectedBadge')}</span>
+                          </span>
+                        )}
+                        {telegramConnected && (
+                          <span className={connectedBadgeClass}>
+                            <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>{t('settings.telegramConnectedBadge')}</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     {plan === 'pro' && (
                       <div className="pt-2.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="space-y-0.5">
@@ -552,24 +574,36 @@ export function AccountSettingsModal({
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <button
-                          type="button"
-                          disabled={busyAction !== null || (!patreonAvailable && !providers?.patreonCampaignUrl)}
-                          title={!patreonAvailable && !providers?.patreonCampaignUrl ? t('settings.providerNotConfigured') : undefined}
-                          onClick={async () => {
-                            if (!onCheckoutPatreon) return;
-                            setBusyAction('patreon');
-                            try {
-                              await onCheckoutPatreon(billingCycle);
-                            } finally {
-                              setBusyAction(null);
-                            }
-                          }}
-                          className="w-full py-2 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-xl text-white bg-[#18181B] dark:bg-[#E8EAED] dark:text-[#131314] hover:bg-[#2563EB] dark:hover:bg-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-                        >
-                          <span>{t('settings.payWithPatreon')}</span>
-                          <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        </button>
+                        {(patreonConnected || !patreonAvailable) && patreonCampaignUrl ? (
+                          <a
+                            href={patreonCampaignUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full py-2 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-xl text-white bg-[#18181B] dark:bg-[#E8EAED] dark:text-[#131314] hover:bg-[#2563EB] dark:hover:bg-white transition-colors"
+                          >
+                            <span>{t('settings.openPatreonCampaign')}</span>
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyAction !== null || (!patreonAvailable && !patreonCampaignUrl)}
+                            title={!patreonAvailable && !patreonCampaignUrl ? t('settings.providerNotConfigured') : undefined}
+                            onClick={async () => {
+                              if (!onCheckoutPatreon) return;
+                              setBusyAction('patreon');
+                              try {
+                                await onCheckoutPatreon(billingCycle);
+                              } finally {
+                                setBusyAction(null);
+                              }
+                            }}
+                            className="w-full py-2 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-xl text-white bg-[#18181B] dark:bg-[#E8EAED] dark:text-[#131314] hover:bg-[#2563EB] dark:hover:bg-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <span>{t('settings.payWithPatreon')}</span>
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          </button>
+                        )}
 
                         {billingCycle === 'monthly' && (
                           <button
@@ -603,8 +637,16 @@ export function AccountSettingsModal({
                         <MessageCircle className="w-4 h-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-[#18181B] dark:text-[#F1F3F4]">
-                          {t('settings.telegramBotTitle')}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium text-[#18181B] dark:text-[#F1F3F4]">
+                            {t('settings.telegramBotTitle')}
+                          </span>
+                          {telegramConnected && (
+                            <span className={connectedBadgeClass}>
+                              <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>{t('settings.telegramConnectedBadge')}</span>
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-[#71717A] dark:text-[#8E929B]">
                           {t('settings.telegramBotSubtitle')}
