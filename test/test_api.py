@@ -65,6 +65,12 @@ def check(label, got, want):
         fail += 1; print(f"  FAIL {label}\n         got  {got!r}\n         want {want!r}")
 
 with TestClient(main.app) as c:
+    r_health_get = c.get("/api/health")
+    check("health GET 200", r_health_get.status_code, 200)
+    check("health GET status ok", r_health_get.json().get("status"), "ok")
+    check("health HEAD /api/health 200", c.head("/api/health").status_code, 200)
+    check("health HEAD /health 200", c.head("/health").status_code, 200)
+
     r = c.post("/api/chat", data={"message": "зроби картки", "history": "[]"})
     check("статус", r.status_code, 200)
     data = r.json()

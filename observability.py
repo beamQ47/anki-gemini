@@ -178,6 +178,9 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         self.logger = get_logger("http")
 
     async def dispatch(self, request: Request, call_next: Any) -> Response:
+        if request.url.path in ("/api/health", "/health"):
+            return await call_next(request)  # type: ignore[no-any-return]
+
         request_id = get_request_id() or "unknown"
         user_id = get_user_id()
         start_time = time.time()

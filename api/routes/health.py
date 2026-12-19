@@ -125,8 +125,8 @@ def _build_all_modes_payload(
     return modes_payload
 
 
-@router.get("/health", include_in_schema=False)
-@router.get("/api/health")
+@router.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)
+@router.api_route("/api/health", methods=["GET", "HEAD"])
 def health() -> dict[str, str]:
     return {"status": "ok", "message": "Anki AI Workspace API is running"}
 
